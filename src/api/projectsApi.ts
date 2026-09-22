@@ -300,4 +300,16 @@ export const projectsApi = {
     onUpdate(started.project)
     return pollProject(id, onUpdate)
   },
+
+  /**
+   * Re-attach polling to a job that's already running server-side (e.g. the
+   * page was refreshed or reopened mid-render). Does not re-trigger /process.
+   */
+  async resumePolling(
+    id: string,
+    _userId: string,
+    onUpdate: (project: VideoProject) => void,
+  ): Promise<VideoProject> {
+    return pollProject(id, onUpdate)
+  },
 }

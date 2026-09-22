@@ -30,6 +30,7 @@ interface ProjectsContextValue {
   remove: (id: string) => Promise<void>
   process: (id: string) => Promise<void>
   retry: (id: string) => Promise<void>
+  resume: (id: string) => Promise<void>
   processingIds: Set<string>
 }
 
@@ -147,6 +148,32 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     [runPipeline],
   )
 
+  /**
+   * Re-attaches polling for a project that's still processing server-side
+   * but has no active poll loop in this tab (e.g. after a page refresh or
+   * reopening the project mid-render). No-op if already polling.
+   */
+  const resume = useCallback(
+    async (id: string) => {
+      if (!user || processingIds.has(id)) return
+      setProcessingIds((prev) => new Set(prev).add(id))
+      try {
+        await projectsApi.resumePolling(id, user.id, applyProject)
+        await refreshUser()
+      } catch {
+        // Best-effort resync — the UI keeps the last known status and the
+        // user can retry manually if the project actually failed.
+      } finally {
+        setProcessingIds((prev) => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
+      }
+    },
+    [user, processingIds, applyProject, refreshUser],
+  )
+
   const value = useMemo(
     () => ({
       projects,
@@ -160,6 +187,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       remove,
       process,
       retry,
+      resume,
       processingIds,
     }),
     [
@@ -174,6 +202,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       remove,
       process,
       retry,
+      resume,
       processingIds,
     ],
   )

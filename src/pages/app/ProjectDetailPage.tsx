@@ -393,6 +393,7 @@ export function ProjectDetailPage() {
     remove,
     process,
     retry,
+    resume,
     processingIds,
     loading: listLoading,
   } = useProjects()
@@ -417,11 +418,15 @@ export function ProjectDetailPage() {
       if (cancelled) return
       setLookupDone(true)
       if (!found && fromSubmit) upsert(fromSubmit)
+      // The project may already be mid-render server-side with no active
+      // poll loop in this tab (fresh page load / refresh) — reattach one
+      // instead of leaving the UI stuck on a stale status forever.
+      if (found && isProjectProcessing(found.status)) void resume(id)
     })
     return () => {
       cancelled = true
     }
-  }, [id, fetchById, fromSubmit, upsert])
+  }, [id, fetchById, fromSubmit, upsert, resume])
 
   useEffect(() => {
     if (project) setTitle(project.generatedTitle || project.title)
