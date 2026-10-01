@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { Button } from '@/components/ui'
 import { useAuth } from '@/context/AuthContext'
@@ -473,6 +473,7 @@ function quotaLabel(planId: PlanId) {
 
 export function SubscriptionPage() {
   const { user, setPlan, cancelSubscription } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -482,10 +483,18 @@ export function SubscriptionPage() {
   const currentId = user?.planId ?? 'basic'
   const current = planById(currentId)
   const canceled = user?.billingStatus === 'canceled'
+  const needsPlan = user?.billingStatus !== 'active'
   const quota = PLAN_EDIT_QUOTA[currentId]
   const remaining = user?.remainingEdits ?? 0
   const creditPct =
     currentId === 'unlimited' ? 100 : quota > 0 ? (remaining / quota) * 100 : 0
+
+  useEffect(() => {
+    const requested = searchParams.get('plan') as PlanId | null
+    if (!requested || !PLAN_RANK[requested]) return
+    setPendingPlan(requested)
+    setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
 
   const confirmPlan = async () => {
     if (!pendingPlan) return
@@ -534,14 +543,14 @@ export function SubscriptionPage() {
           <Title>Choose the plan that matches your posting pace</Title>
           <Lead>
             One successful render uses one token. Failed jobs never count.
-            Switch plans anytime — checkout can plug into this same confirm
-            step later.
+            Switch plans anytime. Limits apply immediately. No payment method
+            is collected yet.
           </Lead>
-          <Sandbox>No payment account yet · workspace updates instantly</Sandbox>
+          <Sandbox>No payment required · plan limits apply in this workspace</Sandbox>
         </div>
         <HeroCard>
           <HeroLabel>
-            {canceled ? 'Plan paused' : `Current plan · billing ${user?.billingStatus ?? 'active'}`}
+            {canceled ? 'Plan paused' : needsPlan ? 'No active plan' : `Current plan · billing ${user?.billingStatus ?? 'active'}`}
           </HeroLabel>
           <HeroValue>
             {current?.name ?? '—'} ·{' '}
@@ -550,11 +559,13 @@ export function SubscriptionPage() {
               : `${remaining} tokens left`}
           </HeroValue>
           <CreditBar>
-            <CreditFill $pct={canceled ? 0 : creditPct} />
+            <CreditFill $pct={canceled || needsPlan ? 0 : creditPct} />
           </CreditBar>
           <HeroMeta>
             {canceled
               ? 'New renders are paused until you reactivate a plan.'
+              : needsPlan
+                ? 'Confirm a plan below to unlock renders. No card needed.'
               : currentId === 'unlimited'
                 ? 'Fair-use unlimited tokens · failed jobs never count'
                 : `${remaining} of ${quota} tokens this cycle · failed jobs never count`}
@@ -564,6 +575,15 @@ export function SubscriptionPage() {
 
       {error && <Banner $tone="bad">{error}</Banner>}
       {msg && <Banner $tone="ok">{msg}</Banner>}
+
+      {needsPlan && !canceled && (
+        <Warn>
+          <WarnCopy>
+            <strong>Confirm a plan to start editing.</strong> Limits are applied
+            as soon as you confirm. No payment method is needed right now.
+          </WarnCopy>
+        </Warn>
+      )}
 
       {canceled && (
         <Warn>
@@ -586,10 +606,12 @@ export function SubscriptionPage() {
 
       <Grid>
         {PLANS.map((plan) => {
-          const active = !canceled && user?.planId === plan.id
+          const active = user?.billingStatus === 'active' && user?.planId === plan.id
           const featured = 'featured' in plan && Boolean(plan.featured)
           const kindForCard = changeKind(currentId, plan.id)
-          const label = canceled
+          const label = needsPlan
+            ? `Activate ${plan.name}`
+            : canceled
             ? `Reactivate ${plan.name}`
             : active
               ? 'Current plan'
@@ -693,19 +715,19 @@ export function SubscriptionPage() {
         <Overlay role="dialog" aria-modal="true" aria-labelledby="plan-dialog-title">
           <Dialog>
             <DialogEyebrow>
-              {canceled ? 'Reactivate' : kind === 'upgrade' ? 'Upgrade' : 'Plan change'}
+              {canceled ? 'Reactivate' : needsPlan ? 'Activate' : kind === 'upgrade' ? 'Upgrade' : 'Plan change'}
             </DialogEyebrow>
             <DialogTitle id="plan-dialog-title">
-              {canceled
-                ? `Turn ${pending.name} back on?`
+              {canceled || needsPlan
+                ? `Turn ${pending.name} on?`
                 : kind === 'upgrade'
                   ? `Upgrade to ${pending.name}?`
                   : `Switch to ${pending.name}?`}
             </DialogTitle>
             <DialogText>
-              {canceled
-                ? `Rendering unlocks again on ${pending.name} with ${quotaLabel(pendingPlan)}. No payment is taken yet.`
-                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)}. Payment can be added to this confirm step later — nothing is charged now.`}
+              {canceled || needsPlan
+                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. No payment is taken.`
+                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)}. Nothing is charged now.`}
             </DialogText>
             <DialogActions>
               <Button

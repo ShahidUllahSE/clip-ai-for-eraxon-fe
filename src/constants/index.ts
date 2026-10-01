@@ -101,7 +101,7 @@ export const PRICING_FAQS = [
   },
   {
     q: 'Can I change plans later?',
-    a: 'Yes — upgrade, downgrade, or cancel anytime. Billing is handled through Stripe.',
+    a: 'Yes — upgrade, downgrade, or cancel anytime from the subscription page. Payment is not required yet; plan limits still apply.',
   },
   {
     q: 'What is fair use on Unlimited?',

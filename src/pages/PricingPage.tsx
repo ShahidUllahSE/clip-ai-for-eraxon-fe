@@ -1,8 +1,10 @@
 import styled from 'styled-components'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import heroBanner from '@/assets/landing/hero-banner.jpg'
 import { Button, Container } from '@/components/ui'
+import { useAuth } from '@/context/AuthContext'
 import { useAuthModal } from '@/features/auth'
+import type { PlanId } from '@/types/app'
 import {
   APP_NAME,
   PLANS,
@@ -379,6 +381,16 @@ const GhostButton = styled(Button)`
 
 export function PricingPage() {
   const { openAuth } = useAuthModal()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+
+  const choosePlan = (planId: PlanId) => {
+    if (user) {
+      navigate(`${ROUTES.subscription}?plan=${planId}`)
+      return
+    }
+    openAuth('register', planId)
+  }
 
   return (
     <Page>
@@ -392,7 +404,8 @@ export function PricingPage() {
               attempts. Start small and scale as your channel grows.
             </Lead>
             <HeroNote>
-              Stripe billing · Upgrade or cancel anytime · Fair edit credits
+              No payment method yet · Upgrade or cancel anytime · Plan token
+              limits apply
             </HeroNote>
           </HeroCopy>
           <HeroMedia>
@@ -427,7 +440,7 @@ export function PricingPage() {
                   type="button"
                   $featured={featured}
                   $variant={featured ? 'primary' : 'secondary'}
-                  onClick={() => openAuth('register')}
+                  onClick={() => choosePlan(plan.id)}
                 >
                   {featured ? 'Start with Standard' : `Choose ${plan.name}`}
                 </PlanButton>
@@ -452,10 +465,10 @@ export function PricingPage() {
             </TrustText>
           </TrustCard>
           <TrustCard>
-            <TrustTitle>Stripe checkout</TrustTitle>
+            <TrustTitle>No card for now</TrustTitle>
             <TrustText>
-              Secure subscription billing with upgrade, downgrade, and cancel
-              anytime.
+              Confirm a plan in your workspace to unlock that token limit.
+              Checkout can be added later — nothing is charged today.
             </TrustText>
           </TrustCard>
         </Trust>
@@ -486,7 +499,14 @@ export function PricingPage() {
             </CtaText>
           </CtaCopy>
           <CtaActions>
-            <LightButton type="button" onClick={() => openAuth('register')}>
+            <LightButton
+              type="button"
+              onClick={() =>
+                user
+                  ? navigate(ROUTES.subscription)
+                  : openAuth('register', 'basic')
+              }
+            >
               Get started free
             </LightButton>
             <GhostButton as={Link} to={ROUTES.how} $variant="secondary">

@@ -5,9 +5,10 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import styled, { keyframes } from "styled-components";
 import { Button, ErrorText, HelpText } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
 import { ROUTES } from "@/constants";
 import {
@@ -203,6 +204,53 @@ const DropMeta = styled.p`
   font-size: 0.75rem;
   color: ${({ theme }) => theme.colors.textMuted};
   line-height: 1.35;
+`;
+
+const ClipList = styled.ul`
+  list-style: none;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+`;
+
+const ClipRow = styled.li`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.6rem;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.elevated};
+  font-size: 0.75rem;
+`;
+
+const ClipName = styled.span`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+`;
+
+const ClipMeta = styled.span`
+  flex-shrink: 0;
+  color: ${({ theme }) => theme.colors.textMuted};
+`;
+
+const RemoveClip = styled.button`
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: ${({ theme }) => theme.colors.textMuted};
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 700;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.ink};
+  }
 `;
 
 const HiddenInput = styled.input`
@@ -419,11 +467,19 @@ const MODES: {
   },
 ];
 
+const BATCH_MAX = 10;
+
+type QueuedClip = { file: File; durationSeconds: number };
+
+function clipKey(file: File) {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
 export function NewProjectPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { create, process } = useProjects();
-  const [file, setFile] = useState<File | null>(null);
-  const [duration, setDuration] = useState(0);
+  const [clips, setClips] = useState<QueuedClip[]>([]);
   const [fileB, setFileB] = useState<File | null>(null);
   const [durationB, setDurationB] = useState(0);
   const [drag, setDrag] = useState(false);
@@ -437,7 +493,12 @@ export function NewProjectPage() {
   const [busy, setBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStats, setUploadStats] = useState<UploadProgress | null>(null);
+  const [batchIndex, setBatchIndex] = useState(0);
   const editorRef = useRef<any>(null);
+  const file = clips[0]?.file ?? null;
+  const duration = clips[0]?.durationSeconds ?? 0;
+  const isCombine = mode === "ai-combine";
+  const isBatch = !isCombine && clips.length > 1;
 
   const patchOptions = useCallback(
     <K extends keyof ProjectOptions>(key: K, value: ProjectOptions[K]) => {
@@ -454,8 +515,12 @@ export function NewProjectPage() {
         return;
       }
 
-      setFile(savedFile);
-      setDuration(Math.max(1, Math.ceil((savedFile as any).duration || 5)));
+      setClips([
+        {
+          file: savedFile,
+          durationSeconds: Math.max(1, Math.ceil((savedFile as any).duration || 5)),
+        },
+      ]);
       setError("");
       setTitle((prev) => prev || savedFile.name.replace(/\.[^.]+$/, ""));
       patchOptions("timelineJson", {
@@ -469,26 +534,56 @@ export function NewProjectPage() {
     }
   }, [patchOptions]);
 
-  const onFile = useCallback(
-    async (next: File | null) => {
+  const addClips = useCallback(
+    async (incoming: File[], replace = false) => {
       setError("");
       setUploadProgress(0);
       setUploadStats(null);
-      setFile(null);
-      setDuration(0);
-      if (!next) return;
-      const result = await validateVideoFile(next);
-      if (!result.ok) {
-        setError(result.error);
+      if (!incoming.length) {
+        if (replace) setClips([]);
         return;
       }
-      setFile(next);
-      setDuration(result.durationSeconds);
-      if (!title) {
-        setTitle(next.name.replace(/\.[^.]+$/, ""));
+
+      const existingKeys = replace
+        ? new Set<string>()
+        : new Set(clips.map((c) => clipKey(c.file)));
+      const next: QueuedClip[] = replace ? [] : [...clips];
+      const errors: string[] = [];
+
+      for (const candidate of incoming) {
+        if (next.length >= BATCH_MAX) {
+          errors.push(`You can load up to ${BATCH_MAX} videos in one batch.`);
+          break;
+        }
+        const key = clipKey(candidate);
+        if (existingKeys.has(key)) continue;
+        const result = await validateVideoFile(candidate);
+        if (!result.ok) {
+          errors.push(`${candidate.name}: ${result.error}`);
+          continue;
+        }
+        existingKeys.add(key);
+        next.push({ file: candidate, durationSeconds: result.durationSeconds });
       }
+
+      setClips(next);
+      if (!title && next[0]) {
+        setTitle(next[0].file.name.replace(/\.[^.]+$/, ""));
+      }
+      if (errors.length) setError(errors[0]);
     },
-    [title],
+    [clips, title],
+  );
+
+  const onFile = useCallback(
+    async (next: File | null) => {
+      if (!next) {
+        setClips([]);
+        return;
+      }
+      await addClips([next], true);
+    },
+    [addClips],
   );
 
   const onFileB = useCallback(async (next: File | null) => {
@@ -510,8 +605,12 @@ export function NewProjectPage() {
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDrag(false);
-    const next = event.dataTransfer.files?.[0];
-    if (next) void onFile(next);
+    const incoming = Array.from(event.dataTransfer.files ?? []).filter(Boolean);
+    if (isCombine) {
+      if (incoming[0]) void onFile(incoming[0]);
+      return;
+    }
+    if (incoming.length) void addClips(incoming);
   };
 
   const onDropB = (event: DragEvent) => {
@@ -534,37 +633,78 @@ export function NewProjectPage() {
       setError("Choose a video file to upload.");
       return;
     }
-    if (mode === "ai-combine" && !fileB) {
+    if (isCombine && !fileB) {
       setError("AI Combine needs a second video.");
       return;
     }
+
+    const queue = isCombine ? clips.slice(0, 1) : clips;
+    if (user?.billingStatus !== "active") {
+      setError(
+        "Confirm a plan on the subscription page first. No payment is required yet.",
+      );
+      return;
+    }
+    const remaining = user?.remainingEdits ?? 0;
+    if (user?.planId !== "unlimited" && queue.length > remaining) {
+      setError(
+        `This batch needs ${queue.length} edit credits. You have ${remaining} remaining.`,
+      );
+      return;
+    }
+
     setBusy(true);
     setError("");
     setUploadProgress(0);
     setUploadStats(null);
+    setBatchIndex(0);
     try {
       const timelineJson =
-        (await editorRef.current?.getTimelineJson()) ?? options.timelineJson;
-      const project = await create(
-        {
-          file,
-          secondaryFile:
-            mode === "ai-combine" ? (fileB ?? undefined) : undefined,
-          durationSeconds: duration,
-          secondaryDurationSeconds:
-            mode === "ai-combine" ? durationB : undefined,
-          mode,
-          options: { ...options, timelineJson },
-          title: title.trim() || undefined,
-        },
-        (progress) => {
-          setUploadStats(progress);
-          setUploadProgress(progress.percent);
-        },
-      );
+        queue.length === 1
+          ? ((await editorRef.current?.getTimelineJson()) ?? options.timelineJson)
+          : undefined;
+      const sharedOptions = {
+        ...options,
+        timelineJson: queue.length === 1 ? timelineJson : undefined,
+      };
+      const createdIds: string[] = [];
+
+      for (let i = 0; i < queue.length; i++) {
+        setBatchIndex(i + 1);
+        const clip = queue[i];
+        const clipTitle =
+          queue.length === 1
+            ? title.trim() || undefined
+            : title.trim()
+              ? `${title.trim()} · ${clip.file.name.replace(/\.[^.]+$/, "")}`
+              : clip.file.name.replace(/\.[^.]+$/, "");
+        const project = await create(
+          {
+            file: clip.file,
+            secondaryFile: isCombine ? (fileB ?? undefined) : undefined,
+            durationSeconds: clip.durationSeconds,
+            secondaryDurationSeconds: isCombine ? durationB : undefined,
+            mode,
+            options: sharedOptions,
+            title: clipTitle,
+          },
+          (progress) => {
+            const overall =
+              ((i + progress.percent / 100) / queue.length) * 100;
+            setUploadStats(progress);
+            setUploadProgress(overall);
+          },
+        );
+        createdIds.push(project.id);
+        void process(project.id);
+      }
+
       setUploadProgress(100);
-      void process(project.id);
-      navigate(ROUTES.project(project.id), { state: { project } });
+      if (createdIds.length === 1) {
+        navigate(ROUTES.project(createdIds[0]));
+      } else {
+        navigate(ROUTES.dashboard);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -579,13 +719,19 @@ export function NewProjectPage() {
           <Eyebrow>Studio</Eyebrow>
           <Title>New video project</Title>
           <Lead>
-            Pick a mode, upload your clip(s), tune options, and submit for AI
-            editing. Use <strong>AI Combine</strong> to upload two videos.
+            Pick a mode, upload one clip or a batch (up to {BATCH_MAX}), tune
+            options once, and submit. Every video gets the same settings and
+            its own output. Use <strong>AI Combine</strong> for two videos.
           </Lead>
         </TitleBlock>
         <Button
           type="button"
-          disabled={busy || !file || (mode === "ai-combine" && !fileB)}
+          disabled={
+            busy ||
+            !file ||
+            (isCombine && !fileB) ||
+            user?.billingStatus !== "active"
+          }
           onClick={() => {
             const form = document.getElementById(
               "new-project-form",
@@ -593,7 +739,13 @@ export function NewProjectPage() {
             form?.requestSubmit();
           }}
         >
-          {busy ? "Uploading…" : "Submit edit"}
+          {busy
+            ? isBatch
+              ? `Uploading ${batchIndex || 1} of ${clips.length}…`
+              : "Uploading…"
+            : isBatch
+              ? `Submit ${clips.length} edits`
+              : "Submit edit"}
         </Button>
       </Header>
 
@@ -612,7 +764,12 @@ export function NewProjectPage() {
                       type="radio"
                       name="mode"
                       checked={mode === item.id}
-                      onChange={() => setMode(item.id)}
+                      onChange={() => {
+                        setMode(item.id);
+                        if (item.id === "ai-combine") {
+                          setClips((prev) => prev.slice(0, 1));
+                        }
+                      }}
                     />
                     <div>
                       <strong>
@@ -664,21 +821,62 @@ export function NewProjectPage() {
                 <div>
                   <DropIcon aria-hidden>{file ? "✓" : "↑"}</DropIcon>
                   <DropTitle>
-                    {file ? file.name : "Drop video or browse"}
+                    {isCombine
+                      ? file
+                        ? file.name
+                        : "Drop video or browse"
+                      : clips.length
+                        ? `${clips.length} video${clips.length === 1 ? "" : "s"} selected`
+                        : "Drop videos or browse"}
                   </DropTitle>
                   <DropMeta>
-                    {file
-                      ? `${formatBytes(file.size)} · ${formatDuration(duration)}`
-                      : "MP4 / MOV / WebM · max 2 GB · 20 min"}
+                    {isCombine
+                      ? file
+                        ? `${formatBytes(file.size)} · ${formatDuration(duration)}`
+                        : "MP4 / MOV / WebM · max 2 GB · 20 min"
+                      : clips.length
+                        ? "Same settings will apply to every clip"
+                        : `MP4 / MOV / WebM · max 2 GB · 20 min · up to ${BATCH_MAX} files`}
                   </DropMeta>
                 </div>
               </Dropzone>
               <HiddenInput
                 id="video-file"
                 type="file"
+                multiple={!isCombine}
                 accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
-                onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  const selected = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  if (!selected.length) return;
+                  if (isCombine) void onFile(selected[0] ?? null);
+                  else void addClips(selected);
+                }}
               />
+              {!isCombine && clips.length > 0 && (
+                <ClipList>
+                  {clips.map((clip) => (
+                    <ClipRow key={clipKey(clip.file)}>
+                      <ClipName title={clip.file.name}>{clip.file.name}</ClipName>
+                      <ClipMeta>
+                        {formatBytes(clip.file.size)} ·{" "}
+                        {formatDuration(clip.durationSeconds)}
+                      </ClipMeta>
+                      <RemoveClip
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setClips((prev) =>
+                            prev.filter((c) => clipKey(c.file) !== clipKey(clip.file)),
+                          )
+                        }
+                      >
+                        Remove
+                      </RemoveClip>
+                    </ClipRow>
+                  ))}
+                </ClipList>
+              )}
               {busy && (
                 <>
                   <Progress style={{ marginTop: "0.65rem" }}>
@@ -756,7 +954,7 @@ export function NewProjectPage() {
             </Panel>
           )}
 
-          {file && mode !== "ai-combine" && (
+          {file && !isCombine && !isBatch && (
             <Panel>
               <PanelHead>
                 <PanelTitle>Edit video</PanelTitle>
@@ -1123,11 +1321,40 @@ export function NewProjectPage() {
             </ToggleGrid>
 
             <Footer>
+              {user?.billingStatus !== "active" && (
+                <HelpText style={{ fontSize: "0.75rem" }}>
+                  Choose a plan to submit edits.{" "}
+                  <Link to={ROUTES.subscription}>Open subscription</Link> — no
+                  payment method needed.
+                </HelpText>
+              )}
+              {user?.billingStatus === "active" &&
+                user.planId !== "unlimited" && (
+                  <HelpText style={{ fontSize: "0.75rem" }}>
+                    {user.remainingEdits} tokens left on {user.planId}. Each
+                    video uses one token after a successful render.
+                  </HelpText>
+                )}
               <HelpText style={{ fontSize: "0.75rem" }}>
-                One successful render uses one edit credit. Failed jobs do not.
+                Each video in a batch uses one edit credit. Failed jobs do not.
+                Batch is not used for AI Combine.
               </HelpText>
-              <Button type="submit" disabled={busy || !file}>
-                {busy ? "Uploading…" : "Submit for AI editing"}
+              <Button
+                type="submit"
+                disabled={
+                  busy ||
+                  !file ||
+                  (isCombine && !fileB) ||
+                  user?.billingStatus !== "active"
+                }
+              >
+                {busy
+                  ? isBatch
+                    ? `Uploading ${batchIndex || 1} of ${clips.length}…`
+                    : "Uploading…"
+                  : isBatch
+                    ? `Submit ${clips.length} videos with these settings`
+                    : "Submit for AI editing"}
               </Button>
             </Footer>
           </PanelBody>

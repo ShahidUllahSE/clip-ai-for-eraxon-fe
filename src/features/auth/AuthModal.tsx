@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { Button } from '@/components/ui'
 import { useAuth } from '@/context/AuthContext'
-import { APP_NAME, ROUTES } from '@/constants'
+import { APP_NAME, PLANS, ROUTES } from '@/constants'
+import { PLAN_EDIT_QUOTA, type PlanId } from '@/types/app'
 import { useAuthModal } from './AuthModalContext'
 
 const fadeIn = keyframes`
@@ -179,13 +180,45 @@ const Switch = styled.button`
   }
 `
 
+const PlanGrid = styled.div`
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: ${({ theme }) => theme.space.md};
+`
+
+const PlanOption = styled.label<{ $active: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid
+    ${({ theme, $active }) =>
+      $active ? theme.colors.primary : theme.colors.border};
+  background: ${({ theme, $active }) =>
+    $active ? theme.colors.primarySoft : theme.colors.elevated};
+  cursor: pointer;
+  font-size: 0.78rem;
+
+  strong {
+    font-size: 0.82rem;
+  }
+
+  span {
+    color: ${({ theme }) => theme.colors.textMuted};
+    font-size: 0.72rem;
+  }
+`
+
 export function AuthModal() {
-  const { mode, isOpen, closeAuth, switchMode } = useAuthModal()
+  const { mode, isOpen, closeAuth, switchMode, intendedPlanId } = useAuthModal()
   const { login, register } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [planId, setPlanId] = useState<PlanId>('basic')
 
   useEffect(() => {
     if (!isOpen) return
@@ -199,12 +232,13 @@ export function AuthModal() {
     window.addEventListener('keydown', onKeyDown)
     setError('')
     setShowPassword(false)
+    setPlanId(intendedPlanId ?? 'basic')
 
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [isOpen, closeAuth])
+  }, [isOpen, closeAuth, intendedPlanId])
 
   if (!isOpen || !mode) return null
 
@@ -224,9 +258,9 @@ export function AuthModal() {
         closeAuth()
         navigate(next.role === 'admin' ? ROUTES.admin : ROUTES.dashboard)
       } else {
-        await register(name, email, password)
+        await register(name, email, password, planId)
         closeAuth()
-        navigate(ROUTES.dashboard)
+        navigate(`${ROUTES.subscription}?plan=${planId}`)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.')
@@ -256,7 +290,7 @@ export function AuthModal() {
         <Lead>
           {isLogin
             ? 'Access your projects, remaining edits, and exports.'
-            : 'Start uploading and editing social-ready video.'}
+            : 'Pick a plan, then confirm it — no card needed yet.'}
         </Lead>
         {error && <ErrorMsg>{error}</ErrorMsg>}
         <Form onSubmit={(e) => void onSubmit(e)}>
@@ -264,6 +298,32 @@ export function AuthModal() {
             <Field>
               Name
               <Input type="text" name="name" placeholder="Your name" required />
+            </Field>
+          )}
+          {!isLogin && (
+            <Field>
+              Plan
+              <PlanGrid>
+                {PLANS.map((plan) => (
+                  <PlanOption key={plan.id} $active={planId === plan.id}>
+                    <div>
+                      <strong>{plan.name}</strong>
+                      <span>
+                        {' '}
+                        {plan.id === 'unlimited'
+                          ? 'Unlimited tokens'
+                          : `${PLAN_EDIT_QUOTA[plan.id]} tokens / mo`}
+                      </span>
+                    </div>
+                    <input
+                      type="radio"
+                      name="planId"
+                      checked={planId === plan.id}
+                      onChange={() => setPlanId(plan.id)}
+                    />
+                  </PlanOption>
+                ))}
+              </PlanGrid>
             </Field>
           )}
           <Field>

@@ -646,8 +646,15 @@ export function DashboardPage() {
             cuts. Your plan, credits, and projects live here.
           </Lead>
           <HeroActions>
-            <LightButton as={Link} to={ROUTES.newProject}>
-              Upload video
+            <LightButton
+              as={Link}
+              to={
+                user?.billingStatus === 'active'
+                  ? ROUTES.newProject
+                  : ROUTES.subscription
+              }
+            >
+              {user?.billingStatus === 'active' ? 'Upload video' : 'Choose a plan'}
             </LightButton>
             <GhostButton as={Link} to={ROUTES.subscription} $variant="secondary">
               Manage plan
@@ -662,7 +669,9 @@ export function DashboardPage() {
             <CreditFill $pct={creditPct} />
           </CreditBar>
           <PanelMeta>
-            {user?.planId === 'unlimited'
+            {user?.billingStatus !== 'active'
+              ? 'Confirm a plan to unlock renders · no payment needed'
+              : user?.planId === 'unlimited'
               ? 'Unlimited under fair use'
               : `${remaining} of ${quota} this cycle`}
             {' · '}
