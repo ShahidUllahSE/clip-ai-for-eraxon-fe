@@ -398,6 +398,38 @@ const Toggle = styled.label`
   }
 `;
 
+const ZoomGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+`;
+
+const ZoomChip = styled.button<{ $active: boolean }>`
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0.55rem;
+  border-radius: 0.65rem;
+  border: 1px solid
+    ${({ theme, $active }) =>
+      $active ? theme.colors.primary : theme.colors.border};
+  background: ${({ theme, $active }) =>
+    $active ? theme.colors.primarySoft : theme.colors.elevated};
+  color: ${({ theme }) => theme.colors.ink};
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+
+  strong {
+    font-size: 0.78rem;
+  }
+
+  span {
+    font-size: 0.68rem;
+    color: ${({ theme }) => theme.colors.textMuted};
+    line-height: 1.3;
+  }
+`;
+
 const Footer = styled.div`
   margin-top: 0.75rem;
   padding-top: 0.75rem;
@@ -469,6 +501,18 @@ const MODES: {
 
 const BATCH_MAX = 10;
 
+const ZOOM_EFFECTS: {
+  id: ProjectOptions["zoomEffect"];
+  name: string;
+  text: string;
+}[] = [
+  { id: "none", name: "None", text: "No extra zoom" },
+  { id: "zoom-in", name: "Zoom in", text: "Push in on each moment" },
+  { id: "zoom-out", name: "Zoom out", text: "Pull back on each moment" },
+  { id: "punch", name: "Punch zoom", text: "Short zoom on cuts" },
+  { id: "ken-burns", name: "Ken Burns", text: "Slow drift zoom" },
+];
+
 type QueuedClip = { file: File; durationSeconds: number };
 
 function clipKey(file: File) {
@@ -494,11 +538,14 @@ export function NewProjectPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStats, setUploadStats] = useState<UploadProgress | null>(null);
   const [batchIndex, setBatchIndex] = useState(0);
+  const [joinIntoOne, setJoinIntoOne] = useState(false);
   const editorRef = useRef<any>(null);
   const file = clips[0]?.file ?? null;
   const duration = clips[0]?.durationSeconds ?? 0;
   const isCombine = mode === "ai-combine";
-  const isBatch = !isCombine && clips.length > 1;
+  const canJoin = !isCombine && clips.length > 1;
+  const joinClips = canJoin && joinIntoOne;
+  const isBatch = canJoin && !joinIntoOne;
 
   const patchOptions = useCallback(
     <K extends keyof ProjectOptions>(key: K, value: ProjectOptions[K]) => {
@@ -646,9 +693,10 @@ export function NewProjectPage() {
       return;
     }
     const remaining = user?.remainingEdits ?? 0;
-    if (user?.planId !== "unlimited" && queue.length > remaining) {
+    const creditsNeeded = joinClips ? 1 : queue.length;
+    if (user?.planId !== "unlimited" && creditsNeeded > remaining) {
       setError(
-        `This batch needs ${queue.length} edit credits. You have ${remaining} remaining.`,
+        `This job needs ${creditsNeeded} edit credit${creditsNeeded === 1 ? "" : "s"}. You have ${remaining} remaining.`,
       );
       return;
     }
@@ -660,43 +708,65 @@ export function NewProjectPage() {
     setBatchIndex(0);
     try {
       const timelineJson =
-        queue.length === 1
+        !isBatch
           ? ((await editorRef.current?.getTimelineJson()) ?? options.timelineJson)
           : undefined;
       const sharedOptions = {
         ...options,
-        timelineJson: queue.length === 1 ? timelineJson : undefined,
+        timelineJson: isBatch ? undefined : timelineJson,
       };
       const createdIds: string[] = [];
 
-      for (let i = 0; i < queue.length; i++) {
-        setBatchIndex(i + 1);
-        const clip = queue[i];
-        const clipTitle =
-          queue.length === 1
-            ? title.trim() || undefined
-            : title.trim()
-              ? `${title.trim()} · ${clip.file.name.replace(/\.[^.]+$/, "")}`
-              : clip.file.name.replace(/\.[^.]+$/, "");
+      if (joinClips) {
+        const first = queue[0];
+        const rest = queue.slice(1);
         const project = await create(
           {
-            file: clip.file,
-            secondaryFile: isCombine ? (fileB ?? undefined) : undefined,
-            durationSeconds: clip.durationSeconds,
-            secondaryDurationSeconds: isCombine ? durationB : undefined,
+            file: first.file,
+            extraFiles: rest.map((clip) => clip.file),
+            extraDurationSeconds: rest.map((clip) => clip.durationSeconds),
+            durationSeconds: first.durationSeconds,
             mode,
             options: sharedOptions,
-            title: clipTitle,
+            title: title.trim() || undefined,
           },
           (progress) => {
-            const overall =
-              ((i + progress.percent / 100) / queue.length) * 100;
             setUploadStats(progress);
-            setUploadProgress(overall);
+            setUploadProgress(progress.percent);
           },
         );
         createdIds.push(project.id);
         void process(project.id);
+      } else {
+        for (let i = 0; i < queue.length; i++) {
+          setBatchIndex(i + 1);
+          const clip = queue[i];
+          const clipTitle =
+            queue.length === 1
+              ? title.trim() || undefined
+              : title.trim()
+                ? `${title.trim()} · ${clip.file.name.replace(/\.[^.]+$/, "")}`
+                : clip.file.name.replace(/\.[^.]+$/, "");
+          const project = await create(
+            {
+              file: clip.file,
+              secondaryFile: isCombine ? (fileB ?? undefined) : undefined,
+              durationSeconds: clip.durationSeconds,
+              secondaryDurationSeconds: isCombine ? durationB : undefined,
+              mode,
+              options: sharedOptions,
+              title: clipTitle,
+            },
+            (progress) => {
+              const overall =
+                ((i + progress.percent / 100) / queue.length) * 100;
+              setUploadStats(progress);
+              setUploadProgress(overall);
+            },
+          );
+          createdIds.push(project.id);
+          void process(project.id);
+        }
       }
 
       setUploadProgress(100);
@@ -720,8 +790,9 @@ export function NewProjectPage() {
           <Title>New video project</Title>
           <Lead>
             Pick a mode, upload one clip or a batch (up to {BATCH_MAX}), tune
-            options once, and submit. Every video gets the same settings and
-            its own output. Use <strong>AI Combine</strong> for two videos.
+            options once, and submit. Batch makes one output per file. For
+            talking-head, rapid-cut, and ASMR you can also join clips into one
+            video. Use <strong>AI Combine</strong> for two videos.
           </Lead>
         </TitleBlock>
         <Button
@@ -743,9 +814,11 @@ export function NewProjectPage() {
             ? isBatch
               ? `Uploading ${batchIndex || 1} of ${clips.length}…`
               : "Uploading…"
-            : isBatch
-              ? `Submit ${clips.length} edits`
-              : "Submit edit"}
+            : joinClips
+              ? `Submit ${clips.length} clips as 1 video`
+              : isBatch
+                ? `Submit ${clips.length} edits`
+                : "Submit edit"}
         </Button>
       </Header>
 
@@ -768,6 +841,7 @@ export function NewProjectPage() {
                         setMode(item.id);
                         if (item.id === "ai-combine") {
                           setClips((prev) => prev.slice(0, 1));
+                          setJoinIntoOne(false);
                         }
                       }}
                     />
@@ -876,6 +950,24 @@ export function NewProjectPage() {
                     </ClipRow>
                   ))}
                 </ClipList>
+              )}
+              {canJoin && (
+                <Toggle style={{ marginTop: "0.7rem" }}>
+                  Join these clips into 1 video
+                  <input
+                    type="checkbox"
+                    checked={joinIntoOne}
+                    disabled={busy}
+                    onChange={(e) => setJoinIntoOne(e.target.checked)}
+                  />
+                </Toggle>
+              )}
+              {joinClips && (
+                <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>
+                  Clips are stitched in list order, then edited as one file. This
+                  uses 1 token. Leave this off to get a separate export for
+                  each clip.
+                </HelpText>
               )}
               {busy && (
                 <>
@@ -1037,6 +1129,26 @@ export function NewProjectPage() {
                 placeholder="Optional — AI can name it"
               />
             </Field>
+
+            <SectionLabel>Zoom effects</SectionLabel>
+            <HelpText style={{ margin: "0 0 0.45rem", fontSize: "0.75rem" }}>
+              {isBatch
+                ? "Pick one zoom for this batch. Every video gets the same effect on the finished file."
+                : "Pick a zoom for the finished video. Ken Burns slowly zooms and drifts. This is used when the editor zoom row is not set."}
+            </HelpText>
+            <ZoomGrid>
+              {ZOOM_EFFECTS.map((item) => (
+                <ZoomChip
+                  key={item.id}
+                  type="button"
+                  $active={options.zoomEffect === item.id}
+                  onClick={() => patchOptions("zoomEffect", item.id)}
+                >
+                  <strong>{item.name}</strong>
+                  <span>{item.text}</span>
+                </ZoomChip>
+              ))}
+            </ZoomGrid>
 
             <SectionLabel>Edit settings</SectionLabel>
             <FieldGrid>
@@ -1336,8 +1448,9 @@ export function NewProjectPage() {
                   </HelpText>
                 )}
               <HelpText style={{ fontSize: "0.75rem" }}>
-                Each video in a batch uses one edit credit. Failed jobs do not.
-                Batch is not used for AI Combine.
+                Batch uses one token per video. Join into 1 video uses one
+                token for all clips. Failed jobs do not. Batch is not used for
+                AI Combine.
               </HelpText>
               <Button
                 type="submit"
@@ -1352,9 +1465,11 @@ export function NewProjectPage() {
                   ? isBatch
                     ? `Uploading ${batchIndex || 1} of ${clips.length}…`
                     : "Uploading…"
-                  : isBatch
-                    ? `Submit ${clips.length} videos with these settings`
-                    : "Submit for AI editing"}
+                  : joinClips
+                    ? `Submit ${clips.length} clips as 1 video`
+                    : isBatch
+                      ? `Submit ${clips.length} videos with these settings`
+                      : "Submit for AI editing"}
               </Button>
             </Footer>
           </PanelBody>

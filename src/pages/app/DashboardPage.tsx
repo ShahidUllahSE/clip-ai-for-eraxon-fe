@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import styled, { keyframes } from 'styled-components'
-import { Button, Skeleton } from '@/components/ui'
+import { projectsApi } from '@/api'
+import { Button, ErrorText, Skeleton } from '@/components/ui'
 import { useAuth } from '@/context/AuthContext'
 import { useProjects } from '@/context/ProjectsContext'
 import { APP_NAME, PLANS, ROUTES } from '@/constants'
@@ -255,6 +256,37 @@ const Grid = styled.div`
 
   @media (min-width: ${({ theme }) => theme.breakpoints.xl}) {
     grid-template-columns: repeat(3, 1fr);
+  }
+`
+
+const HeadActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+`
+
+const CardShell = styled.div`
+  position: relative;
+`
+
+const SelectBox = styled.label`
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 0.4rem;
+  background: rgba(15, 15, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+
+  input {
+    margin: 0;
+    accent-color: ${({ theme }) => theme.colors.primary};
   }
 `
 
@@ -616,6 +648,9 @@ function greeting() {
 export function DashboardPage() {
   const { user } = useAuth()
   const { projects, loading } = useProjects()
+  const [selected, setSelected] = useState<string[]>([])
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
   const plan = PLANS.find((p) => p.id === user?.planId)
   const planName = plan?.name ?? '—'
   const quota = user ? PLAN_EDIT_QUOTA[user.planId] : 50
@@ -628,9 +663,34 @@ export function DashboardPage() {
         : 0
 
   const processing = projects.filter((p) => isProcessing(p.status)).length
-  const completed = projects.filter((p) => p.status === 'Completed').length
+  const readyProjects = projects.filter((p) => p.status === 'Completed')
+  const completed = readyProjects.length
   const failed = projects.filter((p) => p.status === 'Failed').length
   const firstName = user?.name?.split(' ')[0]
+  const selectedReady = selected.filter((id) =>
+    readyProjects.some((project) => project.id === id),
+  )
+
+  const toggleSelected = (id: string) => {
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    )
+  }
+
+  const onBulkDownload = async (ids?: string[]) => {
+    if (downloading) return
+    setDownloadError('')
+    setDownloading(true)
+    try {
+      await projectsApi.downloadBulk(ids?.slice(0, 10))
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error ? err.message : 'Could not download videos.',
+      )
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <Page>
@@ -733,11 +793,36 @@ export function DashboardPage() {
           )}
         </div>
         {!loading && projects.length > 0 && (
-          <Button as={Link} to={ROUTES.newProject} $variant="secondary">
-            New project
-          </Button>
+          <HeadActions>
+            {completed > 0 && (
+              <Button
+                type="button"
+                $variant="secondary"
+                disabled={downloading}
+                onClick={() =>
+                  void onBulkDownload(
+                    selectedReady.length ? selectedReady : undefined,
+                  )
+                }
+              >
+                {downloading
+                  ? 'Preparing zip…'
+                  : selectedReady.length
+                    ? `Download ${Math.min(selectedReady.length, 10)} selected`
+                    : `Download all ready${completed > 1 ? ` (${Math.min(completed, 10)})` : ''}`}
+              </Button>
+            )}
+            <Button as={Link} to={ROUTES.newProject} $variant="secondary">
+              New project
+            </Button>
+          </HeadActions>
         )}
       </SectionHead>
+      {downloadError && (
+        <ErrorText style={{ marginTop: '-0.5rem', marginBottom: '0.85rem' }}>
+          {downloadError}
+        </ErrorText>
+      )}
 
       {loading ? (
         <ProjectGridSkeleton />
@@ -756,34 +841,52 @@ export function DashboardPage() {
       ) : (
         <Grid>
           {projects.map((project) => (
-            <ProjectCard key={project.id} to={ROUTES.project(project.id)}>
-              <ProjectThumb project={project} />
-              <CardBody>
-                <CardTop>
-                  <CardTitle>
-                    {project.generatedTitle || project.title}
-                  </CardTitle>
-                  <Badge $tone={statusTone(project.status)}>
-                    {project.status}
-                  </Badge>
-                </CardTop>
-                <CardFile title={project.originalFilename}>
-                  {project.originalFilename}
-                </CardFile>
-                <CardMeta>
-                  <span>{formatDuration(project.durationSeconds)}</span>
-                  <span>·</span>
-                  <span>
-                    {new Date(project.createdAt).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </span>
-                  <span>·</span>
-                  <span>{project.options.aspectRatio}</span>
-                </CardMeta>
-              </CardBody>
-            </ProjectCard>
+            <CardShell key={project.id}>
+              {project.status === 'Completed' && (
+                <SelectBox
+                  title="Select for bulk download"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(project.id)}
+                    onChange={() => toggleSelected(project.id)}
+                    onClick={(event) => event.stopPropagation()}
+                  />
+                </SelectBox>
+              )}
+              <ProjectCard to={ROUTES.project(project.id)}>
+                <ProjectThumb project={project} />
+                <CardBody>
+                  <CardTop>
+                    <CardTitle>
+                      {project.generatedTitle || project.title}
+                    </CardTitle>
+                    <Badge $tone={statusTone(project.status)}>
+                      {project.status}
+                    </Badge>
+                  </CardTop>
+                  <CardFile title={project.originalFilename}>
+                    {project.originalFilename}
+                  </CardFile>
+                  <CardMeta>
+                    <span>{formatDuration(project.durationSeconds)}</span>
+                    <span>·</span>
+                    <span>
+                      {new Date(project.createdAt).toLocaleDateString(
+                        undefined,
+                        {
+                          month: 'short',
+                          day: 'numeric',
+                        },
+                      )}
+                    </span>
+                    <span>·</span>
+                    <span>{project.options.aspectRatio}</span>
+                  </CardMeta>
+                </CardBody>
+              </ProjectCard>
+            </CardShell>
           ))}
         </Grid>
       )}

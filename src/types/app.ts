@@ -38,6 +38,12 @@ export type KeyframePreset =
   | 'product-reveal-zoom'
 export type CropPreset = 'none' | 'center' | 'top' | 'bottom' | 'tight'
 export type ColorGrade = 'none' | 'clean' | 'warm' | 'cool' | 'vivid'
+export type ZoomEffectId =
+  | 'none'
+  | 'punch'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'ken-burns'
 
 export interface ProjectOptions {
   captions: boolean
@@ -51,6 +57,7 @@ export interface ProjectOptions {
   speedRamp: SpeedRampLevel
   keyframing: boolean
   keyframePreset: KeyframePreset
+  zoomEffect: ZoomEffectId
   keepAudio: boolean
   audioNormalize: boolean
   /** ClipAI local studio tools (no API keys) */
@@ -111,8 +118,10 @@ export interface VideoProject {
 export interface CreateProjectInput {
   file: File
   secondaryFile?: File
+  extraFiles?: File[]
   durationSeconds: number
   secondaryDurationSeconds?: number
+  extraDurationSeconds?: number[]
   mode: EditingModeId
   options: ProjectOptions
   title?: string
@@ -138,6 +147,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   speedRamp: 'light',
   keyframing: true,
   keyframePreset: 'speaker-punch-in',
+  zoomEffect: 'none',
   keepAudio: true,
   audioNormalize: true,
   cropPreset: 'center',

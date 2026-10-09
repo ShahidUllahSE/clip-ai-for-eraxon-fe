@@ -14,6 +14,7 @@ import {
   Input,
   Skeleton,
 } from '@/components/ui'
+import { projectsApi } from '@/api'
 import { useProjects } from '@/context/ProjectsContext'
 import { ROUTES } from '@/constants'
 import type { VideoProject } from '@/types/app'
@@ -404,6 +405,7 @@ export function ProjectDetailPage() {
   const [saved, setSaved] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [lookupDone, setLookupDone] = useState(Boolean(project))
   const processing =
     processingIds.has(id) || isProjectProcessing(project?.status ?? '')
@@ -477,18 +479,20 @@ export function ProjectDetailPage() {
     }
   }
 
-  const onDownload = () => {
-    const url = project.outputUrl || mediaUrl
-    if (!url) {
-      setError('Edited file is not available yet.')
-      return
+  const onDownload = async () => {
+    if (downloading) return
+    setError('')
+    setDownloading(true)
+    try {
+      await projectsApi.download(
+        project.id,
+        project.outputFilename || project.generatedTitle || 'export.mp4',
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not download.')
+    } finally {
+      setDownloading(false)
     }
-    const a = document.createElement('a')
-    a.href = url
-    a.download = project.outputFilename || 'export.mp4'
-    a.target = '_blank'
-    a.rel = 'noopener'
-    a.click()
   }
 
   const onDelete = async () => {
@@ -525,8 +529,12 @@ export function ProjectDetailPage() {
         </TitleWrap>
         <HeaderActions>
           {project.status === 'Completed' && (
-            <Button type="button" onClick={onDownload}>
-              Download MP4
+            <Button
+              type="button"
+              disabled={downloading}
+              onClick={() => void onDownload()}
+            >
+              {downloading ? 'Downloading…' : 'Download MP4'}
             </Button>
           )}
           {(project.status === 'Uploaded' || project.status === 'Failed') &&
@@ -694,8 +702,12 @@ export function ProjectDetailPage() {
                   Save title
                 </Button>
                 {project.status === 'Completed' && (
-                  <Button type="button" onClick={onDownload}>
-                    Download
+                  <Button
+                    type="button"
+                    disabled={downloading}
+                    onClick={() => void onDownload()}
+                  >
+                    {downloading ? 'Downloading…' : 'Download'}
                   </Button>
                 )}
                 <Button

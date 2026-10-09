@@ -206,7 +206,11 @@ export const projectsApi = {
     input: CreateProjectInput,
     onUploadProgress?: (progress: UploadProgress) => void,
   ): Promise<VideoProject> {
-    const totalBytes = input.file.size + (input.secondaryFile?.size ?? 0)
+    const extraFiles = input.extraFiles ?? []
+    const totalBytes =
+      input.file.size +
+      (input.secondaryFile?.size ?? 0) +
+      extraFiles.reduce((sum, file) => sum + file.size, 0)
     const reportFileProgress = (baseBytes: number) => (progress: UploadProgress) => {
       const uploadedBytes = Math.min(totalBytes, baseBytes + progress.uploadedBytes)
       onUploadProgress?.({
@@ -228,13 +232,27 @@ export const projectsApi = {
     )
 
     let secondaryUploadId: string | undefined
+    let uploadedBytes = input.file.size
     if (input.secondaryFile) {
       const uploadB = await uploadFileResumable(
         input.secondaryFile,
         input.secondaryDurationSeconds ?? 0,
-        reportFileProgress(input.file.size),
+        reportFileProgress(uploadedBytes),
       )
       secondaryUploadId = uploadB.upload.id
+      uploadedBytes += input.secondaryFile.size
+    }
+
+    const extraUploadIds: string[] = []
+    for (let i = 0; i < extraFiles.length; i++) {
+      const extra = extraFiles[i]
+      const uploadExtra = await uploadFileResumable(
+        extra,
+        input.extraDurationSeconds?.[i] ?? 0,
+        reportFileProgress(uploadedBytes),
+      )
+      extraUploadIds.push(uploadExtra.upload.id)
+      uploadedBytes += extra.size
     }
 
     const data = await apiFetch<ProjectResponse>('/projects', {
@@ -242,11 +260,14 @@ export const projectsApi = {
       body: JSON.stringify({
         uploadId: uploadData.upload.id,
         secondaryUploadId,
+        extraUploadIds: extraUploadIds.length ? extraUploadIds : undefined,
         mode: input.mode,
         options: input.options,
         title: input.title,
         durationSeconds:
-          input.durationSeconds + (input.secondaryDurationSeconds ?? 0),
+          input.durationSeconds +
+          (input.secondaryDurationSeconds ?? 0) +
+          (input.extraDurationSeconds?.reduce((sum, n) => sum + n, 0) ?? 0),
       }),
     })
     return data.project
@@ -311,5 +332,73 @@ export const projectsApi = {
     onUpdate: (project: VideoProject) => void,
   ): Promise<VideoProject> {
     return pollProject(id, onUpdate)
+  },
+
+  async download(id: string, filename: string): Promise<void> {
+    const token = getToken()
+    const headers = new Headers()
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE_URL}/projects/${id}/download`, {
+        headers,
+      })
+    } catch {
+      throw new ApiError('Cannot reach the API to download this video.', 503)
+    }
+
+    if (!response.ok) {
+      const data = (await response.json().catch(() => ({}))) as {
+        message?: string
+      }
+      throw new ApiError(data.message || 'Download failed.', response.status)
+    }
+
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = objectUrl
+    a.download = filename.endsWith('.mp4') ? filename : `${filename}.mp4`
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(objectUrl)
+  },
+
+  async downloadBulk(ids?: string[]): Promise<void> {
+    const token = getToken()
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE_URL}/projects/download-bulk`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(ids?.length ? { ids: ids.slice(0, 10) } : {}),
+      })
+    } catch {
+      throw new ApiError('Cannot reach the API to download these videos.', 503)
+    }
+
+    if (!response.ok) {
+      const data = (await response.json().catch(() => ({}))) as {
+        message?: string
+      }
+      throw new ApiError(data.message || 'Bulk download failed.', response.status)
+    }
+
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = objectUrl
+    a.download = `clipai-exports-${new Date().toISOString().slice(0, 10)}.zip`
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(objectUrl)
   },
 }
