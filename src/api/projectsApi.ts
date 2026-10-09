@@ -377,7 +377,7 @@ export const projectsApi = {
       response = await fetch(`${API_BASE_URL}/projects/download-bulk`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(ids?.length ? { ids: ids.slice(0, 10) } : {}),
+        body: JSON.stringify(ids?.length ? { ids: ids.slice(0, 20) } : {}),
       })
     } catch {
       throw new ApiError('Cannot reach the API to download these videos.', 503)

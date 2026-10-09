@@ -266,26 +266,28 @@ const HeadActions = styled.div`
   align-items: center;
 `
 
-const CardShell = styled.div`
+const CardShell = styled.div<{ $selected?: boolean }>`
   position: relative;
+  border-radius: ${({ theme }) => theme.radii.xl};
+  outline: ${({ theme, $selected }) =>
+    $selected ? `2px solid ${theme.colors.primary}` : 'none'};
+  outline-offset: 2px;
 `
 
-const SelectBox = styled.label`
-  position: absolute;
-  top: 0.65rem;
-  left: 0.65rem;
-  z-index: 4;
-  display: grid;
-  place-items: center;
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: 0.4rem;
-  background: rgba(15, 15, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+const PickRow = styled.label`
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: ${({ theme }) => theme.colors.textMuted};
   cursor: pointer;
 
   input {
     margin: 0;
+    width: 1.05rem;
+    height: 1.05rem;
     accent-color: ${({ theme }) => theme.colors.primary};
   }
 `
@@ -682,7 +684,7 @@ export function DashboardPage() {
     setDownloadError('')
     setDownloading(true)
     try {
-      await projectsApi.downloadBulk(ids?.slice(0, 10))
+      await projectsApi.downloadBulk(ids?.slice(0, 20))
     } catch (err) {
       setDownloadError(
         err instanceof Error ? err.message : 'Could not download videos.',
@@ -788,29 +790,47 @@ export function DashboardPage() {
             <SectionLead>
               {projects.length === 0
                 ? 'No projects yet — start with a raw upload.'
-                : `${projects.length} project${projects.length === 1 ? '' : 's'} in your library`}
+                : completed > 0
+                  ? 'Tick finished videos, then download the selected ones as one zip.'
+                  : `${projects.length} project${projects.length === 1 ? '' : 's'} in your library`}
             </SectionLead>
           )}
         </div>
         {!loading && projects.length > 0 && (
           <HeadActions>
             {completed > 0 && (
-              <Button
-                type="button"
-                $variant="secondary"
-                disabled={downloading}
-                onClick={() =>
-                  void onBulkDownload(
-                    selectedReady.length ? selectedReady : undefined,
-                  )
-                }
-              >
-                {downloading
-                  ? 'Preparing zip…'
-                  : selectedReady.length
-                    ? `Download ${Math.min(selectedReady.length, 10)} selected`
-                    : `Download all ready${completed > 1 ? ` (${Math.min(completed, 10)})` : ''}`}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  $variant="ghost"
+                  disabled={downloading || completed === 0}
+                  onClick={() =>
+                    setSelected(
+                      selectedReady.length ===
+                        Math.min(readyProjects.length, 20)
+                        ? []
+                        : readyProjects.slice(0, 20).map((project) => project.id),
+                    )
+                  }
+                >
+                  {selectedReady.length ===
+                    Math.min(readyProjects.length, 20) &&
+                  readyProjects.length > 0
+                    ? 'Clear selection'
+                    : 'Select all ready'}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={downloading || selectedReady.length === 0}
+                  onClick={() => void onBulkDownload(selectedReady)}
+                >
+                  {downloading
+                    ? 'Preparing zip…'
+                    : selectedReady.length
+                      ? `Download ${selectedReady.length} selected`
+                      : 'Download selected'}
+                </Button>
+              </>
             )}
             <Button as={Link} to={ROUTES.newProject} $variant="secondary">
               New project
@@ -841,20 +861,10 @@ export function DashboardPage() {
       ) : (
         <Grid>
           {projects.map((project) => (
-            <CardShell key={project.id}>
-              {project.status === 'Completed' && (
-                <SelectBox
-                  title="Select for bulk download"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(project.id)}
-                    onChange={() => toggleSelected(project.id)}
-                    onClick={(event) => event.stopPropagation()}
-                  />
-                </SelectBox>
-              )}
+            <CardShell
+              key={project.id}
+              $selected={selected.includes(project.id)}
+            >
               <ProjectCard to={ROUTES.project(project.id)}>
                 <ProjectThumb project={project} />
                 <CardBody>
@@ -884,6 +894,22 @@ export function DashboardPage() {
                     <span>·</span>
                     <span>{project.options.aspectRatio}</span>
                   </CardMeta>
+                  {project.status === 'Completed' && (
+                    <PickRow
+                      onClick={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        toggleSelected(project.id)
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        readOnly
+                        checked={selected.includes(project.id)}
+                      />
+                      Include in zip
+                    </PickRow>
+                  )}
                 </CardBody>
               </ProjectCard>
             </CardShell>
