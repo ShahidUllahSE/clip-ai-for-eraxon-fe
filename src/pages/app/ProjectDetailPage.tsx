@@ -486,7 +486,7 @@ export function ProjectDetailPage() {
     try {
       await projectsApi.download(
         project.id,
-        project.outputFilename || project.generatedTitle || 'export.mp4',
+        project.generatedTitle || project.outputFilename || 'export.mp4',
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not download.')
