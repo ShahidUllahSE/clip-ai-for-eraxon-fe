@@ -371,6 +371,42 @@ const SectionLabel = styled.p`
   color: ${({ theme }) => theme.colors.primary};
 `;
 
+const SetupList = styled.div`
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.85rem;
+`;
+
+const SetupChip = styled.button<{ $active?: boolean }>`
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.65rem;
+  border: 1px solid
+    ${({ theme, $active }) =>
+      $active ? theme.colors.primary : theme.colors.border};
+  background: ${({ theme, $active }) =>
+    $active ? theme.colors.primarySoft : theme.colors.elevated};
+  cursor: pointer;
+  color: ${({ theme }) => theme.colors.ink};
+
+  strong {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  span {
+    font-size: 0.72rem;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.primaryMuted};
+  }
+`;
+
 const ToggleGrid = styled.div`
   display: grid;
   gap: 0.35rem;
@@ -527,10 +563,25 @@ type SavedStudioPrefs = {
   options?: Partial<ProjectOptions>;
 };
 
+type EditSetup = {
+  id: string;
+  savedAt: string;
+  label: string;
+  mode: EditingModeId;
+  joinIntoOne: boolean;
+  options: ProjectOptions;
+};
+
 const STUDIO_PREFS_KEY = "clipai_studio_prefs_v1";
+const EDIT_SETUPS_KEY = "clipai_edit_setups_v1";
+const MAX_EDIT_SETUPS = 5;
 
 function prefsStorageKey(userId?: string) {
   return `${STUDIO_PREFS_KEY}:${userId || "guest"}`;
+}
+
+function setupsStorageKey(userId?: string) {
+  return `${EDIT_SETUPS_KEY}:${userId || "guest"}`;
 }
 
 function loadStudioPrefs(userId?: string): SavedStudioPrefs {
@@ -560,13 +611,110 @@ function saveStudioPrefs(userId: string | undefined, prefs: SavedStudioPrefs) {
   }
 }
 
+function stripTimeline(options: ProjectOptions | Partial<ProjectOptions>) {
+  const { timelineJson: _ignored, ...rest } = options;
+  return rest;
+}
+
 function mergeSavedOptions(saved?: Partial<ProjectOptions>): ProjectOptions {
   if (!saved) return { ...DEFAULT_PROJECT_OPTIONS };
   return {
     ...DEFAULT_PROJECT_OPTIONS,
-    ...saved,
+    ...stripTimeline(saved),
     timelineJson: undefined,
   };
+}
+
+function setupSignature(
+  mode: EditingModeId,
+  joinIntoOne: boolean,
+  options: ProjectOptions,
+) {
+  return JSON.stringify({
+    mode,
+    joinIntoOne,
+    options: stripTimeline(options),
+  });
+}
+
+function setupLabel(mode: EditingModeId, options: ProjectOptions) {
+  const modeName = MODES.find((item) => item.id === mode)?.name ?? mode;
+  const zoom =
+    ZOOM_EFFECTS.find((item) => item.id === options.zoomEffect)?.name ?? "None";
+  const bits = [
+    modeName,
+    options.aspectRatio,
+    zoom,
+    options.captions ? "Captions" : null,
+    options.keyframing ? "Keyframing" : null,
+  ].filter(Boolean);
+  return bits.join(" · ");
+}
+
+function loadEditSetups(userId?: string): EditSetup[] {
+  try {
+    const raw = localStorage.getItem(setupsStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as EditSetup[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          typeof item.id === "string" &&
+          item.options,
+      )
+      .slice(0, MAX_EDIT_SETUPS)
+      .map((item) => ({
+        ...item,
+        options: mergeSavedOptions(item.options),
+        joinIntoOne: Boolean(item.joinIntoOne),
+        mode:
+          item.mode === "talking-head" ||
+          item.mode === "rapid-cut" ||
+          item.mode === "asmr" ||
+          item.mode === "ai-combine"
+            ? item.mode
+            : "talking-head",
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function pushEditSetup(
+  userId: string | undefined,
+  input: {
+    mode: EditingModeId;
+    joinIntoOne: boolean;
+    options: ProjectOptions;
+  },
+): EditSetup[] {
+  const nextSetup: EditSetup = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    savedAt: new Date().toISOString(),
+    label: setupLabel(input.mode, input.options),
+    mode: input.mode,
+    joinIntoOne: input.joinIntoOne,
+    options: mergeSavedOptions(input.options),
+  };
+  const sig = setupSignature(
+    nextSetup.mode,
+    nextSetup.joinIntoOne,
+    nextSetup.options,
+  );
+  const previous = loadEditSetups(userId).filter(
+    (item) =>
+      setupSignature(item.mode, item.joinIntoOne, item.options) !== sig,
+  );
+  const next = [nextSetup, ...previous].slice(0, MAX_EDIT_SETUPS);
+  try {
+    localStorage.setItem(setupsStorageKey(userId), JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  return next;
 }
 
 function clipKey(file: File) {
@@ -603,6 +751,10 @@ export function NewProjectPage() {
   const [joinIntoOne, setJoinIntoOne] = useState(
     Boolean(savedPrefs.joinIntoOne),
   );
+  const [editSetups, setEditSetups] = useState<EditSetup[]>(() =>
+    loadEditSetups(user?.id),
+  );
+  const [activeSetupId, setActiveSetupId] = useState<string | null>(null);
   const editorRef = useRef<any>(null);
   const file = clips[0]?.file ?? null;
   const duration = clips[0]?.durationSeconds ?? 0;
@@ -615,12 +767,25 @@ export function NewProjectPage() {
     saveStudioPrefs(user?.id, { mode, joinIntoOne, options });
   }, [user?.id, mode, joinIntoOne, options]);
 
+  useEffect(() => {
+    setEditSetups(loadEditSetups(user?.id));
+  }, [user?.id]);
+
   const patchOptions = useCallback(
     <K extends keyof ProjectOptions>(key: K, value: ProjectOptions[K]) => {
+      setActiveSetupId(null);
       setOptions((prev) => ({ ...prev, [key]: value }));
     },
     [],
   );
+
+  const applyEditSetup = useCallback((setup: EditSetup) => {
+    setMode(setup.mode);
+    setJoinIntoOne(Boolean(setup.joinIntoOne));
+    setOptions(mergeSavedOptions(setup.options));
+    setActiveSetupId(setup.id);
+    setError("");
+  }, []);
 
   const applySavedCut = useCallback(async () => {
     try {
@@ -837,6 +1002,14 @@ export function NewProjectPage() {
         }
       }
 
+      const nextSetups = pushEditSetup(user?.id, {
+        mode,
+        joinIntoOne,
+        options: sharedOptions,
+      });
+      setEditSetups(nextSetups);
+      setActiveSetupId(nextSetups[0]?.id ?? null);
+
       setUploadProgress(100);
       if (createdIds.length === 1) {
         navigate(ROUTES.project(createdIds[0]));
@@ -906,6 +1079,7 @@ export function NewProjectPage() {
                       name="mode"
                       checked={mode === item.id}
                       onChange={() => {
+                        setActiveSetupId(null);
                         setMode(item.id);
                         if (item.id === "ai-combine") {
                           setClips((prev) => prev.slice(0, 1));
@@ -1026,7 +1200,10 @@ export function NewProjectPage() {
                     type="checkbox"
                     checked={joinIntoOne}
                     disabled={busy}
-                    onChange={(e) => setJoinIntoOne(e.target.checked)}
+                    onChange={(e) => {
+                      setActiveSetupId(null);
+                      setJoinIntoOne(e.target.checked);
+                    }}
                   />
                 </Toggle>
               )}
@@ -1190,9 +1367,42 @@ export function NewProjectPage() {
           </PanelHead>
           <PanelBody>
             <HelpText style={{ margin: "0 0 0.75rem", fontSize: "0.75rem" }}>
-              Your edit settings and studio tools stay the same after each
-              submit, so you do not have to set them again.
+              Your last settings stay loaded. After each submit we also save
+              that setup — pick any of your last 5 below.
             </HelpText>
+            {editSetups.length > 0 && (
+              <>
+                <SectionLabel style={{ marginTop: 0, paddingTop: 0, borderTop: "none" }}>
+                  Your last {editSetups.length} edit setup
+                  {editSetups.length === 1 ? "" : "s"}
+                </SectionLabel>
+                <SetupList>
+                  {editSetups.map((setup, index) => (
+                    <SetupChip
+                      key={setup.id}
+                      type="button"
+                      $active={activeSetupId === setup.id}
+                      disabled={busy}
+                      onClick={() => applyEditSetup(setup)}
+                    >
+                      <strong>
+                        {index === 0 ? "Latest" : `#${index + 1}`} · {setup.label}
+                      </strong>
+                      <span>
+                        {new Date(setup.savedAt).toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                        {" · "}
+                        click to load
+                      </span>
+                    </SetupChip>
+                  ))}
+                </SetupList>
+              </>
+            )}
             <Field>
               Project title
               <Control
