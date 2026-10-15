@@ -511,6 +511,11 @@ const ZOOM_EFFECTS: {
   { id: "zoom-out", name: "Zoom out", text: "Pull back on each moment" },
   { id: "punch", name: "Punch zoom", text: "Short zoom on cuts" },
   { id: "ken-burns", name: "Ken Burns", text: "Slow drift zoom" },
+  {
+    id: "random",
+    name: "Randomize",
+    text: "Mix zoom in, out, and Ken Burns",
+  },
 ];
 
 type QueuedClip = { file: File; durationSeconds: number };
@@ -1134,7 +1139,7 @@ export function NewProjectPage() {
             <HelpText style={{ margin: "0 0 0.45rem", fontSize: "0.75rem" }}>
               {isBatch
                 ? "Pick one zoom for this batch. Every video gets the same effect on the finished file."
-                : "Pick a zoom for the finished video. Ken Burns slowly zooms and drifts. This is used when the editor zoom row is not set."}
+                : "Pick a zoom for the finished video. Randomize mixes zoom in, zoom out, and Ken Burns on each keep-moment."}
             </HelpText>
             <ZoomGrid>
               {ZOOM_EFFECTS.map((item) => (

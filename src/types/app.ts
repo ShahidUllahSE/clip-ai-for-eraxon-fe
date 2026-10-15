@@ -44,6 +44,7 @@ export type ZoomEffectId =
   | 'zoom-in'
   | 'zoom-out'
   | 'ken-burns'
+  | 'random'
 
 export interface ProjectOptions {
   captions: boolean
