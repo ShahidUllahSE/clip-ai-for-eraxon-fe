@@ -678,6 +678,14 @@ const TRANSITION_SPEED_PRESETS = [
   { id: 'cinematic', label: 'Cinematic', seconds: 3.5 },
 ] as const
 
+/** Client randomize: these 4 only (not fade/slide/blur). */
+const RANDOM_TRANSITION_POOL: TransitionId[] = [
+  'punch',
+  'zoom-in',
+  'zoom-out',
+  'ken-burns',
+]
+
 type TransitionSpeedId = (typeof TRANSITION_SPEED_PRESETS)[number]['id']
 
 const easeInOutCubic = (t: number) =>
@@ -1364,21 +1372,32 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     })
   }
 
+  const ensureClipSegments = () => {
+    let segs = segments
+    if (segs.length < 2) {
+      const marks =
+        keyframes.length >= 2
+          ? [...keyframes].sort((a, b) => a - b)
+          : generateAutoKeyframes(totalDuration)
+      segs =
+        marks.length > 1
+          ? marks.slice(1).map((time, index) => ({
+              start: marks[index],
+              end: time,
+            }))
+          : [{ start: 0, end: totalDuration }]
+      setSegments(segs)
+    }
+    return segs
+  }
+
   const applyEffectsToAllClips = () => {
     if (videoTransition === 'none') {
       setToolMessage('Pick a transition first (Zoom in, Slide, Blur…), then Apply to all clips.')
       setActiveTool('transition')
       return
     }
-    let segs = segments
-    if (segs.length < 2) {
-      const marks = keyframes.length >= 2 ? [...keyframes].sort((a, b) => a - b) : generateAutoKeyframes(totalDuration)
-      segs =
-        marks.length > 1
-          ? marks.slice(1).map((time, index) => ({ start: marks[index], end: time }))
-          : [{ start: 0, end: totalDuration }]
-      setSegments(segs)
-    }
+    const segs = ensureClipSegments()
     const fx = segs.map(() => videoTransition)
     setClipEffects(fx)
     setApplyClipEffects(true)
@@ -1387,11 +1406,33 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     setToolMessage(`Applied ${name} to all ${segs.length} clips. Play to preview.`)
   }
 
+  const randomizeEffectsOnAllClips = () => {
+    const segs = ensureClipSegments()
+    const fx = segs.map(
+      () =>
+        RANDOM_TRANSITION_POOL[
+          Math.floor(Math.random() * RANDOM_TRANSITION_POOL.length)
+        ] ?? 'punch',
+    )
+    setClipEffects(fx)
+    setApplyClipEffects(true)
+    setVideoTransition(fx[0] ?? 'punch')
+    setActiveTool('transition')
+    setToolMessage(
+      `Randomized Punch / Zoom in / Zoom out / Ken Burns across ${segs.length} clips. Makes the cut less repetitive.`,
+    )
+  }
+
   const clearClipEffects = () => {
     setApplyClipEffects(false)
     setClipEffects([])
     setToolMessage('Per-clip effects cleared. Transitions work as before.')
   }
+
+  const isRandomizedAll =
+    applyClipEffects &&
+    clipEffects.length > 1 &&
+    new Set(clipEffects).size > 1
 
   const seekToTime = (nextTime: number) => {
     const clamped = clamp(nextTime, 0, totalDuration)
@@ -1893,15 +1934,28 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
       <EffectsSection ref={transitionsRef}>
         <EffectsLabel>
           Transitions
-          {applyClipEffects
-            ? ` · ${activeTransition.name} on all clips`
-            : videoTransition !== 'none'
-            ? ` · ${activeTransition.name} · ${transitionDuration.toFixed(1)}s`
-            : ''}
+          {isRandomizedAll
+            ? ' · randomized on all clips'
+            : applyClipEffects
+              ? ` · ${activeTransition.name} on all clips`
+              : videoTransition !== 'none'
+                ? ` · ${activeTransition.name} · ${transitionDuration.toFixed(1)}s`
+                : ''}
         </EffectsLabel>
         <ToolPanel>
-          <MiniControl type="button" $active={applyClipEffects} onClick={applyEffectsToAllClips}>
+          <MiniControl
+            type="button"
+            $active={applyClipEffects && !isRandomizedAll}
+            onClick={applyEffectsToAllClips}
+          >
             Apply to all clips
+          </MiniControl>
+          <MiniControl
+            type="button"
+            $active={isRandomizedAll}
+            onClick={randomizeEffectsOnAllClips}
+          >
+            Randomize on all
           </MiniControl>
           {applyClipEffects && (
             <MiniControl type="button" onClick={clearClipEffects}>
@@ -1909,7 +1963,9 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
             </MiniControl>
           )}
           <ToolHint>
-            Pick one transition (Zoom in, Slide, Blur…), then Apply to all clips. That same effect goes on every clip.
+            Pick one transition and Apply to all clips, or Randomize on all to mix
+            Punch, Zoom in, Zoom out, and Ken Burns so the edit feels less
+            repetitive.
           </ToolHint>
         </ToolPanel>
         <EffectsStrip>

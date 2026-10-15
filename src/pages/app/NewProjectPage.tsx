@@ -514,7 +514,7 @@ const ZOOM_EFFECTS: {
   {
     id: "random",
     name: "Randomize",
-    text: "Mix zoom in, out, and Ken Burns",
+    text: "Mix punch, zoom in/out, Ken Burns",
   },
 ];
 
@@ -1139,7 +1139,7 @@ export function NewProjectPage() {
             <HelpText style={{ margin: "0 0 0.45rem", fontSize: "0.75rem" }}>
               {isBatch
                 ? "Pick one zoom for this batch. Every video gets the same effect on the finished file."
-                : "Pick a zoom for the finished video. Randomize mixes zoom in, zoom out, and Ken Burns on each keep-moment."}
+                : "Pick a zoom for the finished video. Randomize mixes punch, zoom in, zoom out, and Ken Burns on each cut."}
             </HelpText>
             <ZoomGrid>
               {ZOOM_EFFECTS.map((item) => (
