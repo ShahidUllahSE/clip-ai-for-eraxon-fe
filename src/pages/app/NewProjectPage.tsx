@@ -546,7 +546,7 @@ const ZOOM_EFFECTS: {
   { id: "none", name: "None", text: "No extra zoom" },
   { id: "zoom-in", name: "Zoom in", text: "Push in on each moment" },
   { id: "zoom-out", name: "Zoom out", text: "Pull back on each moment" },
-  { id: "punch", name: "Punch zoom", text: "Short zoom on cuts" },
+  { id: "punch", name: "Punch zoom", text: "Snap zoom on every cut" },
   { id: "ken-burns", name: "Ken Burns", text: "Slow drift zoom" },
   {
     id: "random",
