@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useState,
   useRef,
   type DragEvent,
@@ -520,6 +521,54 @@ const ZOOM_EFFECTS: {
 
 type QueuedClip = { file: File; durationSeconds: number };
 
+type SavedStudioPrefs = {
+  mode?: EditingModeId;
+  joinIntoOne?: boolean;
+  options?: Partial<ProjectOptions>;
+};
+
+const STUDIO_PREFS_KEY = "clipai_studio_prefs_v1";
+
+function prefsStorageKey(userId?: string) {
+  return `${STUDIO_PREFS_KEY}:${userId || "guest"}`;
+}
+
+function loadStudioPrefs(userId?: string): SavedStudioPrefs {
+  try {
+    const raw = localStorage.getItem(prefsStorageKey(userId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as SavedStudioPrefs;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStudioPrefs(userId: string | undefined, prefs: SavedStudioPrefs) {
+  try {
+    const { timelineJson: _ignored, ...options } = prefs.options ?? {};
+    localStorage.setItem(
+      prefsStorageKey(userId),
+      JSON.stringify({
+        mode: prefs.mode,
+        joinIntoOne: prefs.joinIntoOne,
+        options,
+      }),
+    );
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+function mergeSavedOptions(saved?: Partial<ProjectOptions>): ProjectOptions {
+  if (!saved) return { ...DEFAULT_PROJECT_OPTIONS };
+  return {
+    ...DEFAULT_PROJECT_OPTIONS,
+    ...saved,
+    timelineJson: undefined,
+  };
+}
+
 function clipKey(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -528,14 +577,22 @@ export function NewProjectPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { create, process } = useProjects();
+  const savedPrefs = loadStudioPrefs(user?.id);
   const [clips, setClips] = useState<QueuedClip[]>([]);
   const [fileB, setFileB] = useState<File | null>(null);
   const [durationB, setDurationB] = useState(0);
   const [drag, setDrag] = useState(false);
   const [dragB, setDragB] = useState(false);
-  const [mode, setMode] = useState<EditingModeId>("talking-head");
-  const [options, setOptions] = useState<ProjectOptions>(
-    DEFAULT_PROJECT_OPTIONS,
+  const [mode, setMode] = useState<EditingModeId>(
+    savedPrefs.mode === "talking-head" ||
+      savedPrefs.mode === "rapid-cut" ||
+      savedPrefs.mode === "asmr" ||
+      savedPrefs.mode === "ai-combine"
+      ? savedPrefs.mode
+      : "talking-head",
+  );
+  const [options, setOptions] = useState<ProjectOptions>(() =>
+    mergeSavedOptions(savedPrefs.options),
   );
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
@@ -543,7 +600,9 @@ export function NewProjectPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStats, setUploadStats] = useState<UploadProgress | null>(null);
   const [batchIndex, setBatchIndex] = useState(0);
-  const [joinIntoOne, setJoinIntoOne] = useState(false);
+  const [joinIntoOne, setJoinIntoOne] = useState(
+    Boolean(savedPrefs.joinIntoOne),
+  );
   const editorRef = useRef<any>(null);
   const file = clips[0]?.file ?? null;
   const duration = clips[0]?.durationSeconds ?? 0;
@@ -551,6 +610,10 @@ export function NewProjectPage() {
   const canJoin = !isCombine && clips.length > 1;
   const joinClips = canJoin && joinIntoOne;
   const isBatch = canJoin && !joinIntoOne;
+
+  useEffect(() => {
+    saveStudioPrefs(user?.id, { mode, joinIntoOne, options });
+  }, [user?.id, mode, joinIntoOne, options]);
 
   const patchOptions = useCallback(
     <K extends keyof ProjectOptions>(key: K, value: ProjectOptions[K]) => {
@@ -1126,6 +1189,10 @@ export function NewProjectPage() {
             <Step>3</Step>
           </PanelHead>
           <PanelBody>
+            <HelpText style={{ margin: "0 0 0.75rem", fontSize: "0.75rem" }}>
+              Your edit settings and studio tools stay the same after each
+              submit, so you do not have to set them again.
+            </HelpText>
             <Field>
               Project title
               <Control
