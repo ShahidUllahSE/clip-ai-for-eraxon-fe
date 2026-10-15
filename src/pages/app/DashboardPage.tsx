@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { memo, startTransition, useCallback, useMemo, useState } from 'react'
 import styled, { keyframes } from 'styled-components'
 import { projectsApi } from '@/api'
 import { Button, ErrorText, Skeleton } from '@/components/ui'
@@ -267,49 +267,48 @@ const HeadActions = styled.div`
 `
 
 const CardShell = styled.div<{ $selected?: boolean }>`
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.xl};
-  outline: ${({ theme, $selected }) =>
-    $selected ? `2px solid ${theme.colors.primary}` : 'none'};
-  outline-offset: 2px;
+  border: 1px solid
+    ${({ theme, $selected }) =>
+      $selected ? theme.colors.primary : theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
+  box-shadow: ${({ theme, $selected }) =>
+    $selected
+      ? `0 0 0 2px ${theme.colors.primarySoft}, ${theme.shadows.sm}`
+      : theme.shadows.sm};
 `
 
 const PickRow = styled.label`
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin-top: 0.7rem;
+  padding: 0.55rem 0.85rem 0.7rem;
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
   font-size: 0.75rem;
   font-weight: 650;
   color: ${({ theme }) => theme.colors.textMuted};
   cursor: pointer;
+  user-select: none;
+  background: ${({ theme }) => theme.colors.elevated};
 
   input {
     margin: 0;
     width: 1.05rem;
     height: 1.05rem;
     accent-color: ${({ theme }) => theme.colors.primary};
+    pointer-events: auto;
   }
 `
 
 const ProjectCard = styled(Link)`
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: ${({ theme }) => theme.radii.xl};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
-  transition:
-    transform ${({ theme }) => theme.transitions.normal},
-    box-shadow ${({ theme }) => theme.transitions.normal},
-    border-color ${({ theme }) => theme.transitions.fast};
-
-  &:hover {
-    transform: translateY(-3px);
-    box-shadow: ${({ theme }) => theme.shadows.md};
-    border-color: ${({ theme }) => theme.colors.primaryMuted};
-  }
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
 `
 
 const Thumb = styled.div<{ $mode: string }>`
@@ -519,7 +518,11 @@ function isProcessing(status: string) {
   return (PROCESSING_STATUSES as readonly string[]).includes(status)
 }
 
-function ProjectThumb({ project }: { project: VideoProject }) {
+const ProjectThumb = memo(function ProjectThumb({
+  project,
+}: {
+  project: VideoProject
+}) {
   const [ready, setReady] = useState(!project.previewUrl)
 
   return (
@@ -542,7 +545,61 @@ function ProjectThumb({ project }: { project: VideoProject }) {
       <ThumbBadge>{modeLabel(project.mode)}</ThumbBadge>
     </Thumb>
   )
-}
+})
+
+const ProjectSelectCard = memo(function ProjectSelectCard({
+  project,
+  selected,
+  onToggle,
+}: {
+  project: VideoProject
+  selected: boolean
+  onToggle: (id: string) => void
+}) {
+  return (
+    <CardShell $selected={selected}>
+      <ProjectCard to={ROUTES.project(project.id)}>
+        <ProjectThumb project={project} />
+        <CardBody>
+          <CardTop>
+            <CardTitle>{project.generatedTitle || project.title}</CardTitle>
+            <Badge $tone={statusTone(project.status)}>{project.status}</Badge>
+          </CardTop>
+          <CardFile title={project.originalFilename}>
+            {project.originalFilename}
+          </CardFile>
+          <CardMeta>
+            <span>{formatDuration(project.durationSeconds)}</span>
+            <span>·</span>
+            <span>
+              {new Date(project.createdAt).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+              })}
+            </span>
+            <span>·</span>
+            <span>{project.options.aspectRatio}</span>
+          </CardMeta>
+        </CardBody>
+      </ProjectCard>
+      {project.status === 'Completed' && (
+        <PickRow
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(project.id)}
+          />
+          Include in zip
+        </PickRow>
+      )}
+    </CardShell>
+  )
+})
 
 function ProjectGridSkeleton() {
   return (
@@ -650,7 +707,7 @@ function greeting() {
 export function DashboardPage() {
   const { user } = useAuth()
   const { projects, loading } = useProjects()
-  const [selected, setSelected] = useState<string[]>([])
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState('')
   const plan = PLANS.find((p) => p.id === user?.planId)
@@ -665,19 +722,43 @@ export function DashboardPage() {
         : 0
 
   const processing = projects.filter((p) => isProcessing(p.status)).length
-  const readyProjects = projects.filter((p) => p.status === 'Completed')
+  const readyProjects = useMemo(
+    () => projects.filter((p) => p.status === 'Completed'),
+    [projects],
+  )
   const completed = readyProjects.length
   const failed = projects.filter((p) => p.status === 'Failed').length
   const firstName = user?.name?.split(' ')[0]
-  const selectedReady = selected.filter((id) =>
-    readyProjects.some((project) => project.id === id),
+  const selectedReady = useMemo(
+    () => readyProjects.filter((project) => selected.has(project.id)).map((p) => p.id),
+    [readyProjects, selected],
   )
+  const allReadySelected =
+    readyProjects.length > 0 &&
+    selectedReady.length === Math.min(readyProjects.length, 20)
 
-  const toggleSelected = (id: string) => {
-    setSelected((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    )
-  }
+  const toggleSelected = useCallback((id: string) => {
+    startTransition(() => {
+      setSelected((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+    })
+  }, [])
+
+  const toggleSelectAllReady = useCallback(() => {
+    startTransition(() => {
+      if (allReadySelected) {
+        setSelected(new Set())
+        return
+      }
+      setSelected(
+        new Set(readyProjects.slice(0, 20).map((project) => project.id)),
+      )
+    })
+  }, [allReadySelected, readyProjects])
 
   const onBulkDownload = async (ids?: string[]) => {
     if (downloading) return
@@ -804,20 +885,9 @@ export function DashboardPage() {
                   type="button"
                   $variant="ghost"
                   disabled={downloading || completed === 0}
-                  onClick={() =>
-                    setSelected(
-                      selectedReady.length ===
-                        Math.min(readyProjects.length, 20)
-                        ? []
-                        : readyProjects.slice(0, 20).map((project) => project.id),
-                    )
-                  }
+                  onClick={toggleSelectAllReady}
                 >
-                  {selectedReady.length ===
-                    Math.min(readyProjects.length, 20) &&
-                  readyProjects.length > 0
-                    ? 'Clear selection'
-                    : 'Select all ready'}
+                  {allReadySelected ? 'Clear selection' : 'Select all ready'}
                 </Button>
                 <Button
                   type="button"
@@ -861,58 +931,12 @@ export function DashboardPage() {
       ) : (
         <Grid>
           {projects.map((project) => (
-            <CardShell
+            <ProjectSelectCard
               key={project.id}
-              $selected={selected.includes(project.id)}
-            >
-              <ProjectCard to={ROUTES.project(project.id)}>
-                <ProjectThumb project={project} />
-                <CardBody>
-                  <CardTop>
-                    <CardTitle>
-                      {project.generatedTitle || project.title}
-                    </CardTitle>
-                    <Badge $tone={statusTone(project.status)}>
-                      {project.status}
-                    </Badge>
-                  </CardTop>
-                  <CardFile title={project.originalFilename}>
-                    {project.originalFilename}
-                  </CardFile>
-                  <CardMeta>
-                    <span>{formatDuration(project.durationSeconds)}</span>
-                    <span>·</span>
-                    <span>
-                      {new Date(project.createdAt).toLocaleDateString(
-                        undefined,
-                        {
-                          month: 'short',
-                          day: 'numeric',
-                        },
-                      )}
-                    </span>
-                    <span>·</span>
-                    <span>{project.options.aspectRatio}</span>
-                  </CardMeta>
-                  {project.status === 'Completed' && (
-                    <PickRow
-                      onClick={(event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        toggleSelected(project.id)
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        readOnly
-                        checked={selected.includes(project.id)}
-                      />
-                      Include in zip
-                    </PickRow>
-                  )}
-                </CardBody>
-              </ProjectCard>
-            </CardShell>
+              project={project}
+              selected={selected.has(project.id)}
+              onToggle={toggleSelected}
+            />
           ))}
         </Grid>
       )}
