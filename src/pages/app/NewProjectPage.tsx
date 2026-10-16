@@ -756,9 +756,8 @@ export function NewProjectPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStats, setUploadStats] = useState<UploadProgress | null>(null);
   const [batchIndex, setBatchIndex] = useState(0);
-  const [joinIntoOne, setJoinIntoOne] = useState(
-    Boolean(savedPrefs.joinIntoOne),
-  );
+  // Always default off — sticky "join" made batch look broken (one export instead of N).
+  const [joinIntoOne, setJoinIntoOne] = useState(false);
   const [editSetups, setEditSetups] = useState<EditSetup[]>(() =>
     loadEditSetups(user?.id),
   );
@@ -957,6 +956,7 @@ export function NewProjectPage() {
         timelineJson: isBatch ? undefined : timelineJson,
       };
       const createdIds: string[] = [];
+      const failures: string[] = [];
 
       if (joinClips) {
         const first = queue[0];
@@ -977,37 +977,53 @@ export function NewProjectPage() {
           },
         );
         createdIds.push(project.id);
-        void process(project.id);
+        await process(project.id);
       } else {
         for (let i = 0; i < queue.length; i++) {
           setBatchIndex(i + 1);
           const clip = queue[i];
+          const clipLabel = clip.file.name.replace(/\.[^.]+$/, "");
           const clipTitle =
             queue.length === 1
               ? title.trim() || undefined
               : title.trim()
-                ? `${title.trim()} · ${clip.file.name.replace(/\.[^.]+$/, "")}`
-                : clip.file.name.replace(/\.[^.]+$/, "");
-          const project = await create(
-            {
-              file: clip.file,
-              secondaryFile: isCombine ? (fileB ?? undefined) : undefined,
-              durationSeconds: clip.durationSeconds,
-              secondaryDurationSeconds: isCombine ? durationB : undefined,
-              mode,
-              options: sharedOptions,
-              title: clipTitle,
-            },
-            (progress) => {
-              const overall =
-                ((i + progress.percent / 100) / queue.length) * 100;
-              setUploadStats(progress);
-              setUploadProgress(overall);
-            },
-          );
-          createdIds.push(project.id);
-          void process(project.id);
+                ? `${title.trim()} · ${clipLabel}`
+                : clipLabel;
+          try {
+            const project = await create(
+              {
+                file: clip.file,
+                secondaryFile: isCombine ? (fileB ?? undefined) : undefined,
+                durationSeconds: clip.durationSeconds,
+                secondaryDurationSeconds: isCombine ? durationB : undefined,
+                mode,
+                options: sharedOptions,
+                title: clipTitle,
+              },
+              (progress) => {
+                const overall =
+                  ((i + progress.percent / 100) / queue.length) * 100;
+                setUploadStats(progress);
+                setUploadProgress(overall);
+              },
+            );
+            createdIds.push(project.id);
+            // Await queue only — render continues in background for each clip.
+            await process(project.id);
+          } catch (err) {
+            failures.push(
+              `${clip.file.name}: ${
+                err instanceof Error ? err.message : "failed"
+              }`,
+            );
+          }
         }
+      }
+
+      if (!createdIds.length) {
+        throw new Error(
+          failures[0] || "Batch upload failed. No videos were queued.",
+        );
       }
 
       const nextSetups = pushEditSetup(user?.id, {
@@ -1019,6 +1035,11 @@ export function NewProjectPage() {
       setActiveSetupId(nextSetups[0]?.id ?? null);
 
       setUploadProgress(100);
+      if (failures.length) {
+        setError(
+          `Queued ${createdIds.length} of ${queue.length}. ${failures[0]}`,
+        );
+      }
       if (createdIds.length === 1) {
         navigate(ROUTES.project(createdIds[0]));
       } else {
@@ -1202,18 +1223,25 @@ export function NewProjectPage() {
                 </ClipList>
               )}
               {canJoin && (
-                <Toggle style={{ marginTop: "0.7rem" }}>
-                  Join these clips into 1 video
-                  <input
-                    type="checkbox"
-                    checked={joinIntoOne}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setActiveSetupId(null);
-                      setJoinIntoOne(e.target.checked);
-                    }}
-                  />
-                </Toggle>
+                <>
+                  <HelpText style={{ margin: "0.65rem 0 0", fontSize: "0.75rem" }}>
+                    {joinClips
+                      ? "Join is on — one stitched export (1 token)."
+                      : `Batch mode — ${clips.length} separate exports with the same settings (${clips.length} tokens).`}
+                  </HelpText>
+                  <Toggle style={{ marginTop: "0.45rem" }}>
+                    Join these clips into 1 video
+                    <input
+                      type="checkbox"
+                      checked={joinIntoOne}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setActiveSetupId(null);
+                        setJoinIntoOne(e.target.checked);
+                      }}
+                    />
+                  </Toggle>
+                </>
               )}
               {joinClips && (
                 <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>

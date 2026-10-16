@@ -116,6 +116,14 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     [user],
   )
 
+  const clearProcessing = useCallback((id: string) => {
+    setProcessingIds((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+  }, [])
+
   const runPipeline = useCallback(
     async (id: string, kind: 'process' | 'retry') => {
       if (!user) throw new Error('Not signed in.')
@@ -123,19 +131,27 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       try {
         if (kind === 'retry') {
           await projectsApi.retry(id, user.id, applyProject)
-        } else {
-          await projectsApi.startProcessing(id, user.id, applyProject)
+          await refreshUser()
+          clearProcessing(id)
+          return
         }
+
+        // Queue immediately; poll in the background so batch submit is not blocked.
+        await projectsApi.queueProcessing(id, user.id, applyProject)
         await refreshUser()
-      } finally {
-        setProcessingIds((prev) => {
-          const next = new Set(prev)
-          next.delete(id)
-          return next
-        })
+        void projectsApi
+          .resumePolling(id, user.id, applyProject)
+          .then(() => refreshUser())
+          .catch(() => {
+            /* dashboard / project page can resume */
+          })
+          .finally(() => clearProcessing(id))
+      } catch (error) {
+        clearProcessing(id)
+        throw error
       }
     },
-    [user, applyProject, refreshUser],
+    [user, applyProject, refreshUser, clearProcessing],
   )
 
   const process = useCallback(

@@ -298,15 +298,25 @@ export const projectsApi = {
     await apiFetch(`/projects/${id}`, { method: 'DELETE' })
   },
 
-  async startProcessing(
+  /** Queue render only — does not wait for completion (needed for batch). */
+  async queueProcessing(
     id: string,
     _userId: string,
-    onUpdate: (project: VideoProject) => void,
+    onUpdate?: (project: VideoProject) => void,
   ): Promise<VideoProject> {
     const started = await apiFetch<ProcessResponse>(`/projects/${id}/process`, {
       method: 'POST',
     })
-    onUpdate(started.project)
+    onUpdate?.(started.project)
+    return started.project
+  },
+
+  async startProcessing(
+    id: string,
+    userId: string,
+    onUpdate: (project: VideoProject) => void,
+  ): Promise<VideoProject> {
+    await this.queueProcessing(id, userId, onUpdate)
     return pollProject(id, onUpdate)
   },
 
