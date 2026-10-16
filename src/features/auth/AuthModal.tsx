@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { Button } from '@/components/ui'
+import { useAppSettings } from '@/context/AppSettingsContext'
 import { useAuth } from '@/context/AuthContext'
 import { APP_NAME, PLANS, ROUTES } from '@/constants'
 import { PLAN_EDIT_QUOTA, type PlanId } from '@/types/app'
@@ -214,6 +215,7 @@ const PlanOption = styled.label<{ $active: boolean }>`
 export function AuthModal() {
   const { mode, isOpen, closeAuth, switchMode, intendedPlanId } = useAuthModal()
   const { login, register } = useAuth()
+  const settings = useAppSettings()
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -232,20 +234,25 @@ export function AuthModal() {
     window.addEventListener('keydown', onKeyDown)
     setError('')
     setShowPassword(false)
-    setPlanId(intendedPlanId ?? 'basic')
+    setPlanId(intendedPlanId ?? (settings.defaultPlanSlug as PlanId) ?? 'basic')
 
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [isOpen, closeAuth, intendedPlanId])
+  }, [isOpen, closeAuth, intendedPlanId, settings.defaultPlanSlug])
 
   if (!isOpen || !mode) return null
 
   const isLogin = mode === 'login'
+  const signupsClosed = !isLogin && !settings.allowSignups
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (signupsClosed) {
+      setError('New signups are temporarily closed.')
+      return
+    }
     setBusy(true)
     setError('')
     const data = new FormData(event.currentTarget)
@@ -290,103 +297,115 @@ export function AuthModal() {
         <Lead>
           {isLogin
             ? 'Access your projects, remaining edits, and exports.'
-            : 'Pick a plan, then confirm it — no card needed yet.'}
+            : signupsClosed
+              ? 'New signups are temporarily closed.'
+              : 'Pick a plan, then confirm it — no card needed yet.'}
         </Lead>
         {error && <ErrorMsg>{error}</ErrorMsg>}
-        <Form onSubmit={(e) => void onSubmit(e)}>
-          {!isLogin && (
-            <Field>
-              Name
-              <Input type="text" name="name" placeholder="Your name" required />
-            </Field>
-          )}
-          {!isLogin && (
-            <Field>
-              Plan
-              <PlanGrid>
-                {PLANS.map((plan) => (
-                  <PlanOption key={plan.id} $active={planId === plan.id}>
-                    <div>
-                      <strong>{plan.name}</strong>
-                      <span>
-                        {' '}
-                        {plan.id === 'unlimited'
-                          ? 'Unlimited tokens'
-                          : `${PLAN_EDIT_QUOTA[plan.id]} tokens / mo`}
-                      </span>
-                    </div>
-                    <input
-                      type="radio"
-                      name="planId"
-                      checked={planId === plan.id}
-                      onChange={() => setPlanId(plan.id)}
-                    />
-                  </PlanOption>
-                ))}
-              </PlanGrid>
-            </Field>
-          )}
-          <Field>
-            Email
-            <Input
-              type="email"
-              name="email"
-              placeholder="you@email.com"
-              required
-              autoComplete="email"
-            />
-          </Field>
-          <Field>
-            Password
-            <PasswordWrap>
-              <PasswordInput
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                placeholder="••••••••"
-                required
-                minLength={6}
-                autoComplete={isLogin ? 'current-password' : 'new-password'}
-              />
-              <TogglePassword
-                type="button"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((open) => !open)}
-              >
-                {showPassword ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M3 3l18 18M10.6 10.7a2.5 2.5 0 003.5 3.5M9.9 5.6A10.8 10.8 0 0112 5.4c5.2 0 9.2 3.4 10.6 6.6a11.7 11.7 0 01-4.2 5.1M6.6 6.7A11.6 11.6 0 001.4 12C2.8 15.2 6.8 18.6 12 18.6c1.4 0 2.7-.2 3.9-.7"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M2 12s3.6-6.6 10-6.6S22 12 22 12s-3.6 6.6-10 6.6S2 12 2 12z"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                    />
-                    <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.8" />
-                  </svg>
-                )}
-              </TogglePassword>
-            </PasswordWrap>
-          </Field>
-          <Submit type="submit" disabled={busy}>
-            {busy ? 'Please wait…' : isLogin ? 'Sign in' : 'Create account'}
+        {signupsClosed ? (
+          <Submit type="button" onClick={() => switchMode('login')}>
+            Sign in instead
           </Submit>
-        </Form>
+        ) : (
+          <Form onSubmit={(e) => void onSubmit(e)}>
+            {!isLogin && (
+              <Field>
+                Name
+                <Input type="text" name="name" placeholder="Your name" required />
+              </Field>
+            )}
+            {!isLogin && (
+              <Field>
+                Plan
+                <PlanGrid>
+                  {PLANS.map((plan) => (
+                    <PlanOption key={plan.id} $active={planId === plan.id}>
+                      <div>
+                        <strong>{plan.name}</strong>
+                        <span>
+                          {' '}
+                          {plan.id === 'unlimited'
+                            ? 'Unlimited tokens'
+                            : `${PLAN_EDIT_QUOTA[plan.id]} tokens / mo`}
+                        </span>
+                      </div>
+                      <input
+                        type="radio"
+                        name="planId"
+                        checked={planId === plan.id}
+                        onChange={() => setPlanId(plan.id)}
+                      />
+                    </PlanOption>
+                  ))}
+                </PlanGrid>
+              </Field>
+            )}
+            <Field>
+              Email
+              <Input
+                type="email"
+                name="email"
+                placeholder="you@email.com"
+                required
+                autoComplete="email"
+              />
+            </Field>
+            <Field>
+              Password
+              <PasswordWrap>
+                <PasswordInput
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  placeholder="••••••••"
+                  required
+                  minLength={6}
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
+                />
+                <TogglePassword
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((open) => !open)}
+                >
+                  {showPassword ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M3 3l18 18M10.6 10.7a2.5 2.5 0 003.5 3.5M9.9 5.6A10.8 10.8 0 0112 5.4c5.2 0 9.2 3.4 10.6 6.6a11.7 11.7 0 01-4.2 5.1M6.6 6.7A11.6 11.6 0 001.4 12C2.8 15.2 6.8 18.6 12 18.6c1.4 0 2.7-.2 3.9-.7"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M2 12s3.6-6.6 10-6.6S22 12 22 12s-3.6 6.6-10 6.6S2 12 2 12z"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                      />
+                      <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+                    </svg>
+                  )}
+                </TogglePassword>
+              </PasswordWrap>
+            </Field>
+            <Submit type="submit" disabled={busy}>
+              {busy ? 'Please wait…' : isLogin ? 'Sign in' : 'Create account'}
+            </Submit>
+          </Form>
+        )}
         <Footer>
           {isLogin ? (
             <>
               <div>
                 New here?{' '}
-                <Switch type="button" onClick={() => switchMode('register')}>
-                  Create an account
-                </Switch>
+                {settings.allowSignups ? (
+                  <Switch type="button" onClick={() => switchMode('register')}>
+                    Create an account
+                  </Switch>
+                ) : (
+                  <span>Signups are closed right now.</span>
+                )}
               </div>
               <Forgot to={ROUTES.forgotPassword} onClick={closeAuth}>
                 Forgot password?

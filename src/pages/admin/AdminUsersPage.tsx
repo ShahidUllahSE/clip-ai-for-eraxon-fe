@@ -2,55 +2,83 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { adminApi } from '@/api/adminApi'
-import { Button, ErrorText, Input, Skeleton } from '@/components/ui'
+import { ErrorText, Input, Skeleton } from '@/components/ui'
 import { PLANS, ROUTES } from '@/constants'
 import type { PlanId, User, UserRole } from '@/types/app'
 
 const fade = keyframes`
-  from { opacity: 0; transform: translateY(0.3rem); }
+  from { opacity: 0; transform: translateY(0.15rem); }
   to { opacity: 1; transform: translateY(0); }
 `
 
 const Page = styled.div`
-  animation: ${fade} 0.35s ease both;
+  animation: ${fade} 0.28s ease both;
 `
 
 const Header = styled.header`
-  margin-bottom: 1rem;
-  padding-bottom: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.65rem;
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.5rem;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 `
 
-const Eyebrow = styled.p`
-  margin: 0 0 0.2rem;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.primary};
+const TitleBlock = styled.div`
+  min-width: 0;
 `
 
 const Title = styled.h1`
   margin: 0;
-  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+  font-size: 1.05rem;
+  font-weight: 750;
   letter-spacing: -0.03em;
+  line-height: 1.15;
 `
 
 const Lead = styled.p`
-  margin: 0.3rem 0 0;
+  margin: 0.1rem 0 0;
   color: ${({ theme }) => theme.colors.textMuted};
-  font-size: 0.84rem;
+  font-size: 0.68rem;
+`
+
+const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+`
+
+const ChipBtn = styled.button<{ $primary?: boolean }>`
+  appearance: none;
+  border: 1px solid
+    ${({ theme, $primary }) =>
+      $primary ? theme.colors.primary : theme.colors.border};
+  background: ${({ theme, $primary }) =>
+    $primary ? theme.colors.primary : theme.colors.surface};
+  color: ${({ theme, $primary }) => ($primary ? '#fff' : theme.colors.ink)};
+  border-radius: 0.35rem;
+  padding: 0.22rem 0.5rem;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 `
 
 const Filters = styled.form`
   display: grid;
-  gap: 0.55rem;
-  margin-bottom: 0.85rem;
-  padding: 0.75rem;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+  padding: 0.4rem 0.45rem;
   border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 0.9rem;
+  border-radius: 0.5rem;
   background: ${({ theme }) => theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.md}) {
     grid-template-columns: 2fr 1fr 1fr auto;
@@ -60,48 +88,54 @@ const Filters = styled.form`
 
 const Field = styled.label`
   display: grid;
-  gap: 0.3rem;
-  font-size: 0.72rem;
+  gap: 0.15rem;
+  font-size: 0.58rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.textMuted};
 `
 
+const CompactInput = styled(Input)`
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.35rem;
+  font-size: 0.72rem;
+`
+
 const Select = styled.select`
-  padding: 0.55rem 0.7rem;
+  padding: 0.35rem 0.5rem;
   border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 0.6rem;
+  border-radius: 0.35rem;
   background: ${({ theme }) => theme.colors.background};
   color: ${({ theme }) => theme.colors.ink};
-  font-size: 0.84rem;
+  font-size: 0.72rem;
 `
 
 const TableWrap = styled.div`
   overflow-x: auto;
   border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 1rem;
+  border-radius: 0.5rem;
   background: ${({ theme }) => theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
 `
 
 const Table = styled.table`
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.84rem;
+  font-size: 0.7rem;
 
   th,
   td {
     text-align: left;
-    padding: 0.7rem 0.85rem;
+    padding: 0.32rem 0.5rem;
     border-bottom: 1px solid ${({ theme }) => theme.colors.border};
     vertical-align: middle;
+    white-space: nowrap;
   }
 
   th {
-    font-size: 0.68rem;
+    font-size: 0.56rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: ${({ theme }) => theme.colors.textMuted};
     background: ${({ theme }) => theme.colors.elevated};
@@ -116,26 +150,38 @@ const Table = styled.table`
   }
 `
 
-const Email = styled.div`
-  margin-top: 0.15rem;
-  font-size: 0.75rem;
-  color: ${({ theme }) => theme.colors.textMuted};
+const NameCell = styled.div`
+  min-width: 0;
+  max-width: 14rem;
+
+  strong {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 650;
+    color: ${({ theme }) => theme.colors.ink};
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 `
 
-const Pager = styled.div`
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-top: 0.85rem;
-  font-size: 0.8rem;
+const Email = styled.div`
+  margin-top: 0.05rem;
+  font-size: 0.62rem;
   color: ${({ theme }) => theme.colors.textMuted};
+  overflow: hidden;
+  text-overflow: ellipsis;
+`
+
+const Muted = styled.span`
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-variant-numeric: tabular-nums;
 `
 
 const Pill = styled.span<{ $tone?: 'ok' | 'warn' | 'muted' }>`
   display: inline-block;
-  padding: 0.18rem 0.5rem;
+  padding: 0.06rem 0.32rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.54rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -153,6 +199,29 @@ const Pill = styled.span<{ $tone?: 'ok' | 'warn' | 'muted' }>`
         : theme.colors.textMuted};
 `
 
+const RowLink = styled(Link)`
+  font-size: 0.64rem;
+  font-weight: 650;
+  color: ${({ theme }) => theme.colors.primary};
+
+  &:hover {
+    text-decoration: underline;
+  }
+`
+
+const Pager = styled.div`
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.45rem;
+  font-size: 0.68rem;
+  color: ${({ theme }) => theme.colors.textMuted};
+`
+
+const ErrorWrap = styled.div`
+  margin-bottom: 0.4rem;
+`
+
 export function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [page, setPage] = useState(1)
@@ -163,6 +232,11 @@ export function AdminUsersPage() {
   const [role, setRole] = useState<UserRole | ''>('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [showCreate, setShowCreate] = useState(false)
+  const [createName, setCreateName] = useState('')
+  const [createEmail, setCreateEmail] = useState('')
+  const [createPassword, setCreatePassword] = useState('')
+  const [createBusy, setCreateBusy] = useState(false)
 
   const load = async (nextPage = page) => {
     setLoading(true)
@@ -170,7 +244,7 @@ export function AdminUsersPage() {
     try {
       const data = await adminApi.listUsers({
         page: nextPage,
-        limit: 20,
+        limit: 40,
         q: q || undefined,
         planId: planId || undefined,
         role: role || undefined,
@@ -196,19 +270,95 @@ export function AdminUsersPage() {
     void load(1)
   }
 
+  const onCreate = async (e: FormEvent) => {
+    e.preventDefault()
+    setCreateBusy(true)
+    setError('')
+    try {
+      await adminApi.createUser({
+        name: createName,
+        email: createEmail,
+        password: createPassword,
+        planId: planId || 'basic',
+        emailVerified: true,
+      })
+      setShowCreate(false)
+      setCreateName('')
+      setCreateEmail('')
+      setCreatePassword('')
+      await load(1)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Create failed.')
+    } finally {
+      setCreateBusy(false)
+    }
+  }
+
   return (
     <Page>
       <Header>
-        <Eyebrow>Directory</Eyebrow>
-        <Title>Users</Title>
-        <Lead>{total} accounts · search, filter, and manage roles & plans</Lead>
+        <TitleBlock>
+          <Title>Users</Title>
+          <Lead>{total} accounts</Lead>
+        </TitleBlock>
+        <Actions>
+          <ChipBtn type="button" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? 'Close' : 'Create'}
+          </ChipBtn>
+          <ChipBtn
+            type="button"
+            onClick={() => void adminApi.exportUsersCsv()}
+          >
+            Export CSV
+          </ChipBtn>
+        </Actions>
       </Header>
-      {error && <ErrorText>{error}</ErrorText>}
+
+      {error && (
+        <ErrorWrap>
+          <ErrorText>{error}</ErrorText>
+        </ErrorWrap>
+      )}
+
+      {showCreate && (
+        <Filters onSubmit={(e) => void onCreate(e)}>
+          <Field>
+            Name
+            <CompactInput
+              value={createName}
+              onChange={(e) => setCreateName(e.target.value)}
+              required
+            />
+          </Field>
+          <Field>
+            Email
+            <CompactInput
+              type="email"
+              value={createEmail}
+              onChange={(e) => setCreateEmail(e.target.value)}
+              required
+            />
+          </Field>
+          <Field>
+            Password
+            <CompactInput
+              type="password"
+              value={createPassword}
+              onChange={(e) => setCreatePassword(e.target.value)}
+              required
+              minLength={6}
+            />
+          </Field>
+          <ChipBtn type="submit" $primary disabled={createBusy}>
+            {createBusy ? '…' : 'Create'}
+          </ChipBtn>
+        </Filters>
+      )}
 
       <Filters onSubmit={onSearch}>
         <Field>
           Search
-          <Input
+          <CompactInput
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Name or email"
@@ -239,75 +389,104 @@ export function AdminUsersPage() {
             <option value="admin">Admin</option>
           </Select>
         </Field>
-        <Button type="submit" disabled={loading}>
-          {loading ? 'Loading…' : 'Filter'}
-        </Button>
+        <ChipBtn type="submit" $primary disabled={loading}>
+          {loading ? '…' : 'Filter'}
+        </ChipBtn>
       </Filters>
 
       <TableWrap>
         <Table>
           <thead>
             <tr>
-              <th>Name</th>
+              <th>User</th>
               <th>Plan</th>
+              <th>Tokens</th>
+              <th>Billing</th>
               <th>Role</th>
               <th>Status</th>
+              <th>Email</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {loading
-              ? Array.from({ length: 8 }, (_, i) => (
+              ? Array.from({ length: 12 }, (_, i) => (
                   <tr key={`sk-${i}`}>
                     <td>
-                      <Skeleton $w="7rem" $h="0.8rem" />
-                      <Skeleton $w="11rem" $h="0.65rem" $mt="0.35rem" />
+                      <Skeleton $w="7rem" $h="0.65rem" />
+                      <Skeleton $w="10rem" $h="0.55rem" $mt="0.2rem" />
                     </td>
                     <td>
-                      <Skeleton $w="4.5rem" $h="0.75rem" />
+                      <Skeleton $w="3.2rem" $h="0.65rem" />
                     </td>
                     <td>
-                      <Skeleton $w="3.4rem" $h="1.35rem" $r="999px" />
+                      <Skeleton $w="2.2rem" $h="0.65rem" />
                     </td>
                     <td>
-                      <Skeleton $w="3.6rem" $h="1.35rem" $r="999px" />
+                      <Skeleton $w="3rem" $h="0.9rem" $r="999px" />
                     </td>
                     <td>
-                      <Skeleton $w="4.4rem" $h="1.7rem" $r="0.55rem" />
+                      <Skeleton $w="2.6rem" $h="0.9rem" $r="999px" />
+                    </td>
+                    <td>
+                      <Skeleton $w="2.8rem" $h="0.9rem" $r="999px" />
+                    </td>
+                    <td>
+                      <Skeleton $w="2.4rem" $h="0.9rem" $r="999px" />
+                    </td>
+                    <td>
+                      <Skeleton $w="2.2rem" $h="0.65rem" />
                     </td>
                   </tr>
                 ))
               : users.map((user) => (
-              <tr key={user.id}>
-                <td>
-                  <strong>{user.name}</strong>
-                  <Email>{user.email}</Email>
-                </td>
-                <td>{user.planId}</td>
-                <td>
-                  <Pill $tone={user.role === 'admin' ? 'ok' : 'muted'}>
-                    {user.role}
-                  </Pill>
-                </td>
-                <td>
-                  <Pill $tone={user.isActive ? 'ok' : 'warn'}>
-                    {user.isActive ? 'active' : 'disabled'}
-                  </Pill>
-                </td>
-                <td>
-                  <Button
-                    as={Link}
-                    to={ROUTES.adminUser(user.id)}
-                    $variant="secondary"
-                  >
-                    Manage
-                  </Button>
-                </td>
-              </tr>
-            ))}
+                  <tr key={user.id}>
+                    <td>
+                      <NameCell>
+                        <strong>{user.name}</strong>
+                        <Email>{user.email}</Email>
+                      </NameCell>
+                    </td>
+                    <td>{user.planId}</td>
+                    <td>
+                      <Muted>{user.remainingEdits}</Muted>
+                    </td>
+                    <td>
+                      <Pill
+                        $tone={
+                          user.billingStatus === 'active'
+                            ? 'ok'
+                            : user.billingStatus === 'past_due'
+                              ? 'warn'
+                              : 'muted'
+                        }
+                      >
+                        {user.billingStatus}
+                      </Pill>
+                    </td>
+                    <td>
+                      <Pill $tone={user.role === 'admin' ? 'ok' : 'muted'}>
+                        {user.role}
+                      </Pill>
+                    </td>
+                    <td>
+                      <Pill $tone={user.isActive ? 'ok' : 'warn'}>
+                        {user.isActive ? 'active' : 'off'}
+                      </Pill>
+                    </td>
+                    <td>
+                      <Pill $tone={user.emailVerified ? 'ok' : 'warn'}>
+                        {user.emailVerified ? 'verified' : 'unverified'}
+                      </Pill>
+                    </td>
+                    <td>
+                      <RowLink to={ROUTES.adminUser(user.id)}>Open</RowLink>
+                    </td>
+                  </tr>
+                ))}
             {!loading && users.length === 0 && (
               <tr>
-                <td colSpan={5}>No users found.</td>
+                <td colSpan={8}>No users found.</td>
               </tr>
             )}
           </tbody>
@@ -315,25 +494,23 @@ export function AdminUsersPage() {
       </TableWrap>
 
       <Pager>
-        <Button
+        <ChipBtn
           type="button"
-          $variant="secondary"
           disabled={page <= 1 || loading}
           onClick={() => void load(page - 1)}
         >
-          Previous
-        </Button>
+          Prev
+        </ChipBtn>
         <span>
-          Page {page} / {pages}
+          {page} / {pages}
         </span>
-        <Button
+        <ChipBtn
           type="button"
-          $variant="secondary"
           disabled={page >= pages || loading}
           onClick={() => void load(page + 1)}
         >
           Next
-        </Button>
+        </ChipBtn>
       </Pager>
     </Page>
   )

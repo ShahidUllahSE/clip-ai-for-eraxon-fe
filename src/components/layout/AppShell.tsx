@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import styled from 'styled-components'
+import { useAppSettings } from '@/context/AppSettingsContext'
 import { useAuth } from '@/context/AuthContext'
 import { PLANS, ROUTES } from '@/constants'
 
@@ -454,11 +455,31 @@ const NAV = [
   { to: ROUTES.dashboard, label: 'Dashboard', icon: '◆' },
   { to: ROUTES.newProject, label: 'New project', icon: '+' },
   { to: ROUTES.subscription, label: 'Subscription', icon: '◇' },
+  { to: ROUTES.support, label: 'Support', icon: '✉' },
   { to: ROUTES.account, label: 'Account', icon: '◎' },
 ] as const
 
+const Banner = styled.div`
+  padding: 0.55rem 0.9rem;
+  background: linear-gradient(90deg, #5b21b6, #7c3aed);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+`
+
+const Maintenance = styled.div`
+  padding: 0.55rem 0.9rem;
+  background: #7f1d1d;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+`
+
 export function AppShell() {
   const { user, logout, isAdmin } = useAuth()
+  const settings = useAppSettings()
   const planName =
     PLANS.find((p) => p.id === user?.planId)?.name ?? user?.planId ?? '—'
   const editsLabel =
@@ -509,6 +530,14 @@ export function AppShell() {
       </Sidebar>
 
       <Main>
+        {settings.maintenanceMode && (
+          <Maintenance>
+            Maintenance mode is on — only admins can use the API right now.
+          </Maintenance>
+        )}
+        {settings.announcementBanner ? (
+          <Banner>{settings.announcementBanner}</Banner>
+        ) : null}
         <TopBar>
           <TopLeft>
             <MobileBrand to={ROUTES.home}>

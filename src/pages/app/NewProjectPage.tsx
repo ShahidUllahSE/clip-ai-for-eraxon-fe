@@ -9,6 +9,7 @@ import {
 import { useNavigate, Link } from "react-router-dom";
 import styled, { keyframes } from "styled-components";
 import { Button, ErrorText, HelpText } from "@/components/ui";
+import { useAppSettings } from "@/context/AppSettingsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/context/ProjectsContext";
 import { ROUTES } from "@/constants";
@@ -722,6 +723,13 @@ function clipKey(file: File) {
 }
 
 export function NewProjectPage() {
+  const settings = useAppSettings();
+  const availableModes = MODES.filter(
+    (item) => item.id !== "ai-combine" || settings.featureFlags.aiCombine,
+  );
+  const availableZoomEffects = ZOOM_EFFECTS.filter(
+    (item) => item.id !== "random" || settings.featureFlags.randomZoom,
+  );
   const navigate = useNavigate();
   const { user } = useAuth();
   const { create, process } = useProjects();
@@ -1072,7 +1080,7 @@ export function NewProjectPage() {
             </PanelHead>
             <PanelBody>
               <ModeGrid>
-                {MODES.map((item) => (
+                {availableModes.map((item) => (
                   <ModeOption key={item.id} $active={mode === item.id}>
                     <input
                       type="radio"
@@ -1419,7 +1427,7 @@ export function NewProjectPage() {
                 : "Pick a zoom for the finished video. Randomize mixes punch, zoom in, zoom out, and Ken Burns on each cut."}
             </HelpText>
             <ZoomGrid>
-              {ZOOM_EFFECTS.map((item) => (
+              {availableZoomEffects.map((item) => (
                 <ZoomChip
                   key={item.id}
                   type="button"
@@ -1607,14 +1615,16 @@ export function NewProjectPage() {
             </FieldGrid>
 
             <ToggleGrid>
-              <Toggle>
-                Captions
-                <input
-                  type="checkbox"
-                  checked={options.captions}
-                  onChange={(e) => patchOptions("captions", e.target.checked)}
-                />
-              </Toggle>
+              {settings.featureFlags.captions && (
+                <Toggle>
+                  Captions
+                  <input
+                    type="checkbox"
+                    checked={options.captions}
+                    onChange={(e) => patchOptions("captions", e.target.checked)}
+                  />
+                </Toggle>
+              )}
               <Toggle>
                 Keyframing
                 <input

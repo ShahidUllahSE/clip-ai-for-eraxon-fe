@@ -20,6 +20,15 @@ import {
   VerifyEmailPage,
 } from '@/pages'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
+import { AdminPlansPage } from '@/pages/admin/AdminPlansPage'
+import { AdminProjectDetailPage } from '@/pages/admin/AdminProjectDetailPage'
+import { AdminProjectsPage } from '@/pages/admin/AdminProjectsPage'
+import { AdminReportsPage } from '@/pages/admin/AdminReportsPage'
+import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage'
+import { AdminSubscriptionsPage } from '@/pages/admin/AdminSubscriptionsPage'
+import { AdminSupportPage } from '@/pages/admin/AdminSupportPage'
+import { AdminTemplatesPage } from '@/pages/admin/AdminTemplatesPage'
+import { AdminUsagePage } from '@/pages/admin/AdminUsagePage'
 import { AdminUserDetailPage } from '@/pages/admin/AdminUserDetailPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { AccountPage } from '@/pages/app/AccountPage'
@@ -27,6 +36,7 @@ import { DashboardPage } from '@/pages/app/DashboardPage'
 import { NewProjectPage } from '@/pages/app/NewProjectPage'
 import { ProjectDetailPage } from '@/pages/app/ProjectDetailPage'
 import { SubscriptionPage } from '@/pages/app/SubscriptionPage'
+import { SupportPage } from '@/pages/app/SupportPage'
 import { ROUTES } from '@/constants'
 
 function App() {
@@ -57,6 +67,8 @@ function App() {
                 <Route path="projects/:id" element={<ProjectDetailPage />} />
                 <Route path="account" element={<AccountPage />} />
                 <Route path="subscription" element={<SubscriptionPage />} />
+                <Route path="support" element={<SupportPage />} />
+                <Route path="support/:id" element={<SupportPage />} />
               </Route>
             </Route>
 
@@ -65,6 +77,16 @@ function App() {
                 <Route index element={<AdminDashboardPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
                 <Route path="users/:id" element={<AdminUserDetailPage />} />
+                <Route path="subscriptions" element={<AdminSubscriptionsPage />} />
+                <Route path="projects" element={<AdminProjectsPage />} />
+                <Route path="projects/:id" element={<AdminProjectDetailPage />} />
+                <Route path="usage" element={<AdminUsagePage />} />
+                <Route path="plans" element={<AdminPlansPage />} />
+                <Route path="support" element={<AdminSupportPage />} />
+                <Route path="support/:id" element={<AdminSupportPage />} />
+                <Route path="templates" element={<AdminTemplatesPage />} />
+                <Route path="reports" element={<AdminReportsPage />} />
+                <Route path="settings" element={<AdminSettingsPage />} />
               </Route>
             </Route>
 

@@ -5,7 +5,7 @@ import { adminApi } from '@/api/adminApi'
 import { Button, ErrorText, Field, HelpText, Input, Skeleton } from '@/components/ui'
 import { PLANS, ROUTES } from '@/constants'
 import { useAuth } from '@/context/AuthContext'
-import type { BillingStatus, PlanId, User, UserRole } from '@/types/app'
+import type { BillingStatus, PlanId, User, UserRole, VideoProject } from '@/types/app'
 
 const fade = keyframes`
   from { opacity: 0; transform: translateY(0.3rem); }
@@ -123,11 +123,113 @@ const Actions = styled.div`
   border-top: 1px solid ${({ theme }) => theme.colors.border};
 `
 
+const SideStack = styled.div`
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
+    grid-template-columns: 1fr 0.85fr;
+    align-items: start;
+  }
+`
+
+const Panel = styled.section`
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: 1rem;
+  background: ${({ theme }) => theme.colors.surface};
+  box-shadow: ${({ theme }) => theme.shadows.sm};
+  overflow: hidden;
+`
+
+const PanelHead = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.elevated};
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.textMuted};
+`
+
+const CountGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+  padding: 0.75rem;
+`
+
+const CountCard = styled.div`
+  padding: 0.65rem 0.7rem;
+  border-radius: 0.65rem;
+  background: ${({ theme }) => theme.colors.elevated};
+
+  span {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+
+  strong {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 1.2rem;
+    letter-spacing: -0.03em;
+  }
+`
+
+const ProjectList = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem;
+  display: grid;
+  gap: 0.3rem;
+`
+
+const ProjectRow = styled.li`
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.6rem;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.elevated};
+  }
+
+  a {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: ${({ theme }) => theme.colors.ink};
+  }
+
+  span {
+    font-size: 0.72rem;
+    color: ${({ theme }) => theme.colors.textMuted};
+    white-space: nowrap;
+  }
+`
+
 export function AdminUserDetailPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const { user: me, refreshUser } = useAuth()
   const [user, setUser] = useState<User | null>(null)
+  const [projectCounts, setProjectCounts] = useState({
+    total: 0,
+    completed: 0,
+    failed: 0,
+    processing: 0,
+  })
+  const [recentProjects, setRecentProjects] = useState<VideoProject[]>([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [planId, setPlanId] = useState<PlanId>('basic')
@@ -139,22 +241,28 @@ export function AdminUserDetailPage() {
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [tokenMode, setTokenMode] = useState<'add' | 'deduct' | 'set' | 'reset'>(
+    'add',
+  )
+  const [tokenAmount, setTokenAmount] = useState(10)
 
   useEffect(() => {
     let mounted = true
     adminApi
-      .getUser(id)
+      .getUserDetail(id)
       .then((data) => {
         if (!mounted) return
-        setUser(data)
-        setName(data.name)
-        setEmail(data.email)
-        setPlanId(data.planId)
-        setRemainingEdits(data.remainingEdits)
-        setBillingStatus(data.billingStatus)
-        setRole(data.role)
-        setIsActive(data.isActive)
-        setEmailVerified(data.emailVerified)
+        setUser(data.user)
+        setProjectCounts(data.projectCounts)
+        setRecentProjects(data.recentProjects)
+        setName(data.user.name)
+        setEmail(data.user.email)
+        setPlanId(data.user.planId)
+        setRemainingEdits(data.user.remainingEdits)
+        setBillingStatus(data.user.billingStatus)
+        setRole(data.user.role)
+        setIsActive(data.user.isActive)
+        setEmailVerified(data.user.emailVerified)
       })
       .catch((err: unknown) => {
         if (mounted) {
@@ -220,6 +328,25 @@ export function AdminUserDetailPage() {
     }
   }
 
+  const onAdjustTokens = async () => {
+    setBusy(true)
+    setError('')
+    setMsg('')
+    try {
+      const next = await adminApi.adjustTokens(id, {
+        mode: tokenMode,
+        amount: tokenMode === 'reset' ? undefined : tokenAmount,
+      })
+      setUser(next)
+      setRemainingEdits(next.remainingEdits)
+      setMsg(`Tokens updated (${tokenMode}).`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Token update failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (error && !user) {
     return (
       <div>
@@ -278,111 +405,202 @@ export function AdminUserDetailPage() {
       {error && <ErrorText>{error}</ErrorText>}
       {msg && <Ok>{msg}</Ok>}
 
-      <Card onSubmit={(e) => void onSave(e)}>
-        <Grid>
-          <Field>
-            Name
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
-          </Field>
-          <Field>
-            Email
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </Field>
-          <Field>
-            Plan
-            <Select
-              value={planId}
-              onChange={(e) => setPlanId(e.target.value as PlanId)}
+      <SideStack>
+        <Card onSubmit={(e) => void onSave(e)}>
+          <Grid>
+            <Field>
+              Name
+              <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </Field>
+            <Field>
+              Email
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <Field>
+              Plan
+              <Select
+                value={planId}
+                onChange={(e) => setPlanId(e.target.value as PlanId)}
+              >
+                {PLANS.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field>
+              Remaining edits
+              <Input
+                type="number"
+                min={0}
+                value={remainingEdits}
+                onChange={(e) => setRemainingEdits(Number(e.target.value))}
+              />
+            </Field>
+            <Field>
+              Billing status
+              <Select
+                value={billingStatus}
+                onChange={(e) => setBillingStatus(e.target.value as BillingStatus)}
+              >
+                <option value="active">active</option>
+                <option value="past_due">past_due</option>
+                <option value="canceled">canceled</option>
+                <option value="none">none</option>
+              </Select>
+            </Field>
+            <Field>
+              Role
+              <Select
+                value={role}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+              >
+                <option value="user">user</option>
+                <option value="admin">admin</option>
+              </Select>
+            </Field>
+            <Field>
+              Account status
+              <Select
+                value={isActive ? 'true' : 'false'}
+                onChange={(e) => setIsActive(e.target.value === 'true')}
+              >
+                <option value="true">active</option>
+                <option value="false">disabled</option>
+              </Select>
+            </Field>
+            <Field>
+              Email verified
+              <Select
+                value={emailVerified ? 'true' : 'false'}
+                onChange={(e) => setEmailVerified(e.target.value === 'true')}
+              >
+                <option value="true">yes</option>
+                <option value="false">no</option>
+              </Select>
+            </Field>
+          </Grid>
+          <HelpText>
+            Created {user.createdAt ? new Date(user.createdAt).toLocaleString() : '—'}
+          </HelpText>
+          <Actions>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Saving…' : 'Save changes'}
+            </Button>
+            <Button
+              type="button"
+              $variant="secondary"
+              disabled={busy || emailVerified}
+              onClick={() => void onVerify()}
             >
-              {PLANS.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field>
-            Remaining edits
-            <Input
-              type="number"
-              min={0}
-              value={remainingEdits}
-              onChange={(e) => setRemainingEdits(Number(e.target.value))}
-            />
-          </Field>
-          <Field>
-            Billing status
-            <Select
-              value={billingStatus}
-              onChange={(e) => setBillingStatus(e.target.value as BillingStatus)}
+              Force verify email
+            </Button>
+            <Button
+              type="button"
+              $variant="ghost"
+              disabled={busy || me?.id === id}
+              onClick={() => void onDelete()}
             >
-              <option value="active">active</option>
-              <option value="past_due">past_due</option>
-              <option value="canceled">canceled</option>
-              <option value="none">none</option>
-            </Select>
-          </Field>
-          <Field>
-            Role
-            <Select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-            >
-              <option value="user">user</option>
-              <option value="admin">admin</option>
-            </Select>
-          </Field>
-          <Field>
-            Account status
-            <Select
-              value={isActive ? 'true' : 'false'}
-              onChange={(e) => setIsActive(e.target.value === 'true')}
-            >
-              <option value="true">active</option>
-              <option value="false">disabled</option>
-            </Select>
-          </Field>
-          <Field>
-            Email verified
-            <Select
-              value={emailVerified ? 'true' : 'false'}
-              onChange={(e) => setEmailVerified(e.target.value === 'true')}
-            >
-              <option value="true">yes</option>
-              <option value="false">no</option>
-            </Select>
-          </Field>
-        </Grid>
-        <HelpText>
-          Created {user.createdAt ? new Date(user.createdAt).toLocaleString() : '—'}
-        </HelpText>
-        <Actions>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : 'Save changes'}
-          </Button>
-          <Button
-            type="button"
-            $variant="secondary"
-            disabled={busy || emailVerified}
-            onClick={() => void onVerify()}
-          >
-            Force verify email
-          </Button>
-          <Button
-            type="button"
-            $variant="ghost"
-            disabled={busy || me?.id === id}
-            onClick={() => void onDelete()}
-          >
-            Delete user
-          </Button>
-        </Actions>
-      </Card>
+              Delete user
+            </Button>
+          </Actions>
+        </Card>
+
+        <div style={{ display: 'grid', gap: '0.85rem' }}>
+          <Panel>
+            <PanelHead>AI tokens</PanelHead>
+            <div style={{ padding: '0.75rem', display: 'grid', gap: '0.55rem' }}>
+              <p style={{ margin: 0, fontSize: '0.84rem' }}>
+                Remaining: <strong>{remainingEdits}</strong>
+              </p>
+              <Select
+                value={tokenMode}
+                onChange={(e) =>
+                  setTokenMode(e.target.value as 'add' | 'deduct' | 'set' | 'reset')
+                }
+              >
+                <option value="add">Add tokens</option>
+                <option value="deduct">Deduct tokens</option>
+                <option value="set">Set exact balance</option>
+                <option value="reset">Reset to plan quota</option>
+              </Select>
+              {tokenMode !== 'reset' && (
+                <Input
+                  type="number"
+                  min={0}
+                  value={tokenAmount}
+                  onChange={(e) => setTokenAmount(Number(e.target.value))}
+                />
+              )}
+              <Button
+                type="button"
+                $variant="secondary"
+                disabled={busy}
+                onClick={() => void onAdjustTokens()}
+              >
+                Apply token change
+              </Button>
+            </div>
+          </Panel>
+
+          <Panel>
+            <PanelHead>Projects</PanelHead>
+            <CountGrid>
+              <CountCard>
+                <span>Total</span>
+                <strong>{projectCounts.total}</strong>
+              </CountCard>
+              <CountCard>
+                <span>Completed</span>
+                <strong>{projectCounts.completed}</strong>
+              </CountCard>
+              <CountCard>
+                <span>Failed</span>
+                <strong>{projectCounts.failed}</strong>
+              </CountCard>
+              <CountCard>
+                <span>Processing</span>
+                <strong>{projectCounts.processing}</strong>
+              </CountCard>
+            </CountGrid>
+          </Panel>
+
+          <Panel>
+            <PanelHead>
+              <span>Recent projects</span>
+              <Button
+                as={Link}
+                to={`${ROUTES.adminProjects}?userId=${id}`}
+                $variant="secondary"
+              >
+                All
+              </Button>
+            </PanelHead>
+            {recentProjects.length === 0 ? (
+              <p style={{ margin: 0, padding: '0.9rem', fontSize: '0.84rem' }}>
+                No projects yet.
+              </p>
+            ) : (
+              <ProjectList>
+                {recentProjects.map((project) => (
+                  <ProjectRow key={project.id}>
+                    <Link to={ROUTES.adminProject(project.id)}>
+                      {project.generatedTitle || project.title}
+                    </Link>
+                    <span>{project.status}</span>
+                  </ProjectRow>
+                ))}
+              </ProjectList>
+            )}
+          </Panel>
+        </div>
+      </SideStack>
     </Page>
   )
 }

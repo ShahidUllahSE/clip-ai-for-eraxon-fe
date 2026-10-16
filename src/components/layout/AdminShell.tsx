@@ -11,7 +11,7 @@ const Shell = styled.div`
     ${({ theme }) => theme.colors.background};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
-    grid-template-columns: 15rem 1fr;
+    grid-template-columns: 16rem 1fr;
   }
 `
 
@@ -85,6 +85,9 @@ const NavLabel = styled.p`
 const Nav = styled.nav`
   display: grid;
   gap: 0.2rem;
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 0.15rem;
 `
 
 const SideLink = styled(NavLink)`
@@ -305,12 +308,12 @@ const TopBtn = styled(Link)`
 const Content = styled.main`
   flex: 1;
   width: 100%;
-  max-width: 74rem;
+  max-width: 78rem;
   margin: 0 auto;
-  padding: 1rem 1rem 1.75rem;
+  padding: 0.75rem 0.85rem 1.25rem;
 
   @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
-    padding: 1.1rem 1.4rem 2rem;
+    padding: 0.85rem 1.1rem 1.5rem;
   }
 `
 
@@ -344,6 +347,14 @@ const MobileLink = styled(NavLink)`
 const links = [
   { to: ROUTES.admin, label: 'Overview', icon: '◆', end: true },
   { to: ROUTES.adminUsers, label: 'Users', icon: '◎', end: false },
+  { to: ROUTES.adminSubscriptions, label: 'Subscriptions', icon: '◉', end: false },
+  { to: ROUTES.adminProjects, label: 'Projects', icon: '▣', end: false },
+  { to: ROUTES.adminUsage, label: 'AI usage', icon: '▤', end: false },
+  { to: ROUTES.adminPlans, label: 'Plans', icon: '◇', end: false },
+  { to: ROUTES.adminSupport, label: 'Support', icon: '✉', end: false },
+  { to: ROUTES.adminTemplates, label: 'Templates', icon: '☰', end: false },
+  { to: ROUTES.adminReports, label: 'Reports', icon: '▦', end: false },
+  { to: ROUTES.adminSettings, label: 'Settings', icon: '⚙', end: false },
 ]
 
 export function AdminShell() {

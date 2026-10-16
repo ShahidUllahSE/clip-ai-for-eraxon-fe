@@ -2,257 +2,338 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { adminApi, type AdminStats } from '@/api/adminApi'
-import { Button, ErrorText, Skeleton } from '@/components/ui'
+import { ErrorText, Skeleton } from '@/components/ui'
 import { PLANS, ROUTES } from '@/constants'
 
 const fade = keyframes`
-  from { opacity: 0; transform: translateY(0.3rem); }
+  from { opacity: 0; transform: translateY(0.15rem); }
   to { opacity: 1; transform: translateY(0); }
 `
 
 const Page = styled.div`
-  animation: ${fade} 0.35s ease both;
+  animation: ${fade} 0.28s ease both;
 `
 
 const Header = styled.header`
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-  padding-bottom: 0.85rem;
+  gap: 0.4rem 0.65rem;
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.5rem;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-`
-
-const Eyebrow = styled.p`
-  margin: 0 0 0.2rem;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.primary};
 `
 
 const Title = styled.h1`
   margin: 0;
-  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+  font-size: 1.05rem;
+  font-weight: 750;
   letter-spacing: -0.03em;
+  line-height: 1.15;
 `
 
 const Lead = styled.p`
-  margin: 0.3rem 0 0;
+  margin: 0.1rem 0 0;
   color: ${({ theme }) => theme.colors.textMuted};
-  font-size: 0.84rem;
+  font-size: 0.68rem;
 `
 
-const Grid = styled.div`
-  display: grid;
-  gap: 0.65rem;
-  margin-bottom: 1rem;
+const Quick = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+`
 
-  @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
-    grid-template-columns: repeat(2, 1fr);
+const ChipLink = styled(Link)<{ $primary?: boolean }>`
+  padding: 0.22rem 0.48rem;
+  border-radius: 0.35rem;
+  border: 1px solid
+    ${({ theme, $primary }) =>
+      $primary ? theme.colors.primary : theme.colors.border};
+  background: ${({ theme, $primary }) =>
+    $primary ? theme.colors.primary : theme.colors.surface};
+  color: ${({ theme, $primary }) => ($primary ? '#fff' : theme.colors.ink)};
+  font-size: 0.66rem;
+  font-weight: 650;
+`
+
+const KpiStrip = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.md}) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 `
 
-const StatCard = styled.article<{ $accent?: boolean }>`
-  position: relative;
-  overflow: hidden;
-  padding: 0.9rem 1rem;
-  border-radius: 0.9rem;
+const Kpi = styled.article`
+  padding: 0.38rem 0.45rem;
+  border-radius: 0.45rem;
   border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme, $accent }) =>
-    $accent
-      ? `linear-gradient(145deg, ${theme.colors.primarySoft}, #fff 55%)`
-      : theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 4.5rem;
-    height: 4.5rem;
-    border-radius: 50%;
-    background: rgba(124, 58, 237, 0.08);
-    transform: translate(30%, -30%);
-  }
+  background: ${({ theme }) => theme.colors.surface};
 `
 
-const StatLabel = styled.p`
-  position: relative;
-  z-index: 1;
+const KpiLabel = styled.p`
   margin: 0;
-  font-size: 0.7rem;
+  font-size: 0.55rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.textMuted};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `
 
-const StatValue = styled.p`
-  position: relative;
-  z-index: 1;
-  margin: 0.35rem 0 0;
-  font-size: clamp(1.45rem, 2.5vw, 1.85rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: ${({ theme }) => theme.colors.ink};
-`
-
-const StatHint = styled.p`
-  position: relative;
-  z-index: 1;
-  margin: 0.3rem 0 0;
-  font-size: 0.72rem;
-  color: ${({ theme }) => theme.colors.textMuted};
-`
-
-const Split = styled.div`
-  display: grid;
-  gap: 0.85rem;
-
-  @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
-    grid-template-columns: 1.35fr 0.65fr;
-    align-items: start;
-  }
-`
-
-const PlanList = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0.45rem;
-  display: grid;
-  gap: 0.4rem;
-`
-
-const PlanRow = styled.li`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.7rem 0.75rem;
-  border-radius: 0.7rem;
-  background: ${({ theme }) => theme.colors.elevated};
-`
-
-const PlanName = styled.span`
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.ink};
-  text-transform: capitalize;
-`
-
-const PlanCount = styled.span`
+const KpiValue = styled.p`
+  margin: 0.12rem 0 0;
   font-size: 0.95rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: ${({ theme }) => theme.colors.primary};
+  line-height: 1.05;
+  color: ${({ theme }) => theme.colors.ink};
 `
 
-const EmptyNote = styled.p`
-  margin: 0;
-  padding: 1.1rem 0.9rem;
-  font-size: 0.84rem;
+const KpiHint = styled.p`
+  margin: 0.1rem 0 0;
+  font-size: 0.58rem;
   color: ${({ theme }) => theme.colors.textMuted};
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`
+
+const Layout = styled.div`
+  display: grid;
+  gap: 0.4rem;
+  align-items: start;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 0.9fr);
+  }
+`
+
+const Col = styled.div`
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
 `
 
 const Panel = styled.section`
   border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 1rem;
+  border-radius: 0.5rem;
   background: ${({ theme }) => theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
   overflow: hidden;
+  height: fit-content;
 `
 
 const PanelHead = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.7rem 0.9rem;
+  gap: 0.35rem;
+  padding: 0.3rem 0.45rem;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
   background: ${({ theme }) => theme.colors.elevated};
 `
 
 const PanelTitle = styled.h2`
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.textMuted};
 `
 
-const List = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0.35rem;
-  display: grid;
-  gap: 0.35rem;
-`
-
-const Row = styled.li`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.7rem;
-  border-radius: 0.7rem;
-  border: 1px solid transparent;
+const QuietLink = styled(Link)`
+  font-size: 0.62rem;
+  font-weight: 650;
+  color: ${({ theme }) => theme.colors.primary};
 
   &:hover {
-    background: ${({ theme }) => theme.colors.elevated};
-    border-color: ${({ theme }) => theme.colors.border};
+    text-decoration: underline;
   }
 `
 
-const UserMeta = styled.div`
+const Table = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.68rem;
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.28rem 0.45rem;
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+    vertical-align: middle;
+  }
+
+  th {
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: ${({ theme }) => theme.colors.textMuted};
+    background: ${({ theme }) => theme.colors.background};
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr:hover td {
+    background: ${({ theme }) => theme.colors.elevated};
+  }
+`
+
+const TitleCell = styled.div`
   min-width: 0;
-`
-
-const UserName = styled.p`
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 700;
+  max-width: 18rem;
+  font-weight: 650;
   color: ${({ theme }) => theme.colors.ink};
-`
-
-const UserEmail = styled.p`
-  margin: 0.15rem 0 0;
-  font-size: 0.75rem;
-  color: ${({ theme }) => theme.colors.textMuted};
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-`
 
-const ViewLink = styled(Link)`
-  flex-shrink: 0;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.55rem;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: #fff;
-  color: ${({ theme }) => theme.colors.ink};
-  font-size: 0.74rem;
-  font-weight: 650;
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.primaryMuted};
-    color: ${({ theme }) => theme.colors.primary};
+  a {
+    color: inherit;
   }
 `
 
-const Foot = styled.div`
-  padding: 0.65rem 0.85rem 0.85rem;
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
+const Muted = styled.span`
+  color: ${({ theme }) => theme.colors.textMuted};
 `
+
+const Pill = styled.span<{ $tone?: 'ok' | 'warn' | 'muted' }>`
+  display: inline-block;
+  padding: 0.06rem 0.3rem;
+  border-radius: 999px;
+  font-size: 0.54rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  background: ${({ theme, $tone }) =>
+    $tone === 'ok'
+      ? theme.colors.primarySoft
+      : $tone === 'warn'
+        ? 'rgba(220, 38, 38, 0.1)'
+        : theme.colors.elevated};
+  color: ${({ theme, $tone }) =>
+    $tone === 'ok'
+      ? theme.colors.primary
+      : $tone === 'warn'
+        ? theme.colors.error
+        : theme.colors.textMuted};
+`
+
+const EmptyNote = styled.p`
+  margin: 0;
+  padding: 0.5rem 0.45rem;
+  font-size: 0.68rem;
+  color: ${({ theme }) => theme.colors.textMuted};
+`
+
+const MeterList = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem 0.45rem;
+  display: grid;
+  gap: 0.28rem;
+`
+
+const MeterRow = styled.li`
+  display: grid;
+  gap: 0.12rem;
+`
+
+const MeterTop = styled.div`
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.64rem;
+
+  strong {
+    font-weight: 650;
+    color: ${({ theme }) => theme.colors.ink};
+  }
+
+  span {
+    color: ${({ theme }) => theme.colors.textMuted};
+    font-variant-numeric: tabular-nums;
+  }
+`
+
+const MeterTrack = styled.div`
+  height: 0.22rem;
+  border-radius: 999px;
+  background: ${({ theme }) => theme.colors.elevated};
+  overflow: hidden;
+`
+
+const MeterFill = styled.div<{ $pct: number }>`
+  height: 100%;
+  width: ${({ $pct }) => `${Math.max(0, Math.min(100, $pct))}%`};
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed);
+`
+
+const CompactList = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`
+
+const CompactRow = styled.li`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.26rem 0.45rem;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  font-size: 0.68rem;
+  line-height: 1.25;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  a {
+    font-weight: 650;
+    color: ${({ theme }) => theme.colors.ink};
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`
+
+const Twin = styled.div`
+  display: grid;
+  gap: 0.4rem;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
+    grid-template-columns: 1fr 1fr;
+  }
+`
+
+function statusTone(status: string) {
+  if (status === 'Completed') return 'ok' as const
+  if (status === 'Failed') return 'warn' as const
+  return 'muted' as const
+}
+
+function pct(part: number, total: number) {
+  if (!total) return 0
+  return Math.round((part / total) * 100)
+}
 
 export function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null)
@@ -284,8 +365,7 @@ export function AdminDashboardPage() {
       <Page>
         <Header>
           <div>
-            <Eyebrow>Overview</Eyebrow>
-            <Title>Admin dashboard</Title>
+            <Title>Dashboard</Title>
           </div>
         </Header>
         <ErrorText>{error}</ErrorText>
@@ -293,136 +373,283 @@ export function AdminDashboardPage() {
     )
   }
 
+  const totalUsers = stats?.totals.users ?? 0
+  const totalProjects = stats?.totals.projects ?? 0
+
   return (
     <Page>
       <Header>
         <div>
-          <Eyebrow>Overview</Eyebrow>
-          <Title>Admin dashboard</Title>
-          <Lead>Users, plans, and recent signups at a glance.</Lead>
+          <Title>Dashboard</Title>
+          <Lead>Platform pulse</Lead>
         </div>
-        <Button as={Link} to={ROUTES.adminUsers}>
-          Manage users
-        </Button>
+        <Quick>
+          <ChipLink to={ROUTES.adminUsers}>Users</ChipLink>
+          <ChipLink to={ROUTES.adminProjects}>Projects</ChipLink>
+          <ChipLink to={ROUTES.adminSubscriptions}>Subs</ChipLink>
+          <ChipLink to={ROUTES.adminReports} $primary>
+            Reports
+          </ChipLink>
+        </Quick>
       </Header>
 
       {loading || !stats ? (
-        <>
-          <Grid aria-busy="true" aria-label="Loading stats">
-            {Array.from({ length: 4 }, (_, i) => (
-              <StatCard key={i}>
-                <Skeleton $w="4.5rem" $h="0.6rem" />
-                <Skeleton $w="3rem" $h="1.6rem" $mt="0.55rem" />
-              </StatCard>
-            ))}
-          </Grid>
-          <Split>
-            <Panel>
-              <PanelHead>
-                <PanelTitle>Recent users</PanelTitle>
-              </PanelHead>
-              <List>
-                {Array.from({ length: 5 }, (_, i) => (
-                  <Row key={i}>
-                    <UserMeta>
-                      <Skeleton $w="8rem" $h="0.8rem" />
-                      <Skeleton $w="12rem" $h="0.65rem" $mt="0.35rem" />
-                    </UserMeta>
-                    <Skeleton $w="3.2rem" $h="1.6rem" $r="0.55rem" />
-                  </Row>
-                ))}
-              </List>
-            </Panel>
-            <Panel>
-              <PanelHead>
-                <PanelTitle>By plan</PanelTitle>
-              </PanelHead>
-              <PlanList>
-                {Array.from({ length: 4 }, (_, i) => (
-                  <PlanRow key={i}>
-                    <Skeleton $w="5rem" $h="0.75rem" />
-                    <Skeleton $w="1.6rem" $h="0.85rem" />
-                  </PlanRow>
-                ))}
-              </PlanList>
-            </Panel>
-          </Split>
-        </>
+        <KpiStrip aria-busy="true">
+          {Array.from({ length: 7 }, (_, i) => (
+            <Kpi key={i}>
+              <Skeleton $w="2.8rem" $h="0.45rem" />
+              <Skeleton $w="2rem" $h="0.9rem" $mt="0.25rem" />
+            </Kpi>
+          ))}
+        </KpiStrip>
       ) : (
         <>
-          <Grid>
-            <StatCard $accent>
-              <StatLabel>Total users</StatLabel>
-              <StatValue>{stats.totals.users}</StatValue>
-              <StatHint>All registered accounts</StatHint>
-            </StatCard>
-            <StatCard>
-              <StatLabel>Active</StatLabel>
-              <StatValue>{stats.totals.activeUsers}</StatValue>
-              <StatHint>
-                {stats.totals.disabledUsers} disabled
-              </StatHint>
-            </StatCard>
-            <StatCard>
-              <StatLabel>Admins</StatLabel>
-              <StatValue>{stats.totals.admins}</StatValue>
-              <StatHint>Console access</StatHint>
-            </StatCard>
-            <StatCard>
-              <StatLabel>Verified email</StatLabel>
-              <StatValue>{stats.totals.verifiedUsers}</StatValue>
-              <StatHint>Confirmed inboxes</StatHint>
-            </StatCard>
-          </Grid>
+          <KpiStrip>
+            <Kpi>
+              <KpiLabel>Users</KpiLabel>
+              <KpiValue>{stats.totals.users}</KpiValue>
+              <KpiHint>
+                +{stats.totals.signupsToday}d · +{stats.totals.signupsWeek}w
+              </KpiHint>
+            </Kpi>
+            <Kpi>
+              <KpiLabel>Active</KpiLabel>
+              <KpiValue>{stats.totals.activeUsers}</KpiValue>
+              <KpiHint>{stats.totals.disabledUsers} disabled</KpiHint>
+            </Kpi>
+            <Kpi>
+              <KpiLabel>Projects</KpiLabel>
+              <KpiValue>{stats.totals.projects}</KpiValue>
+              <KpiHint>
+                {stats.totals.completedProjects} ok ·{' '}
+                {stats.totals.failedProjects} fail
+              </KpiHint>
+            </Kpi>
+            <Kpi>
+              <KpiLabel>AI edits</KpiLabel>
+              <KpiValue>
+                {(
+                  stats.totals.videosEdited ?? stats.totals.completedProjects
+                ).toLocaleString()}
+              </KpiValue>
+              <KpiHint>Charged renders</KpiHint>
+            </Kpi>
+            <Kpi>
+              <KpiLabel>Tokens used</KpiLabel>
+              <KpiValue>
+                {(stats.totals.tokensUsed ?? 0).toLocaleString()}
+              </KpiValue>
+              <KpiHint>
+                {(stats.totals.tokensRemaining ?? 0).toLocaleString()} left
+              </KpiHint>
+            </Kpi>
+            <Kpi>
+              <KpiLabel>Est. MRR</KpiLabel>
+              <KpiValue>
+                ${(stats.revenue?.estimatedMrr ?? 0).toLocaleString()}
+              </KpiValue>
+              <KpiHint>
+                {stats.revenue?.activeSubscriptions ?? 0} active
+              </KpiHint>
+            </Kpi>
+            <Kpi>
+              <KpiLabel>Verified</KpiLabel>
+              <KpiValue>{stats.totals.verifiedUsers}</KpiValue>
+              <KpiHint>{stats.totals.admins} admins</KpiHint>
+            </Kpi>
+          </KpiStrip>
 
-          <Split>
-            <Panel>
-              <PanelHead>
-                <PanelTitle>Recent users</PanelTitle>
-                <ViewLink to={ROUTES.adminUsers}>View all</ViewLink>
-              </PanelHead>
-              {stats.recentUsers.length === 0 ? (
-                <EmptyNote>No signups yet.</EmptyNote>
-              ) : (
-                <List>
-                  {stats.recentUsers.map((user) => (
-                    <Row key={user.id}>
-                      <UserMeta>
-                        <UserName>{user.name}</UserName>
-                        <UserEmail>{user.email}</UserEmail>
-                      </UserMeta>
-                      <ViewLink to={ROUTES.adminUser(user.id)}>View</ViewLink>
-                    </Row>
-                  ))}
-                </List>
-              )}
-              <Foot>
-                <Button as={Link} to={ROUTES.adminUsers} $variant="secondary">
-                  Manage all users
-                </Button>
-              </Foot>
-            </Panel>
+          <Layout>
+            <Col>
+              <Panel>
+                <PanelHead>
+                  <PanelTitle>Recent projects</PanelTitle>
+                  <QuietLink to={ROUTES.adminProjects}>All</QuietLink>
+                </PanelHead>
+                {stats.recentProjects.length === 0 ? (
+                  <EmptyNote>No projects yet.</EmptyNote>
+                ) : (
+                  <Table>
+                    <thead>
+                      <tr>
+                        <th>Project</th>
+                        <th>Owner</th>
+                        <th>Status</th>
+                        <th>Mode</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stats.recentProjects.map((project) => (
+                        <tr key={project.id}>
+                          <td>
+                            <TitleCell title={project.title}>
+                              <Link to={ROUTES.adminProject(project.id)}>
+                                {project.title}
+                              </Link>
+                            </TitleCell>
+                          </td>
+                          <td>
+                            <Muted>{project.userName}</Muted>
+                          </td>
+                          <td>
+                            <Pill $tone={statusTone(project.status)}>
+                              {project.status}
+                            </Pill>
+                          </td>
+                          <td>
+                            <Muted>{project.mode}</Muted>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </Panel>
 
-            <Panel>
-              <PanelHead>
-                <PanelTitle>By plan</PanelTitle>
-              </PanelHead>
-              {Object.entries(stats.byPlan).length === 0 ? (
-                <EmptyNote>No plan data yet.</EmptyNote>
-              ) : (
-                <PlanList>
-                  {Object.entries(stats.byPlan).map(([planId, count]) => (
-                    <PlanRow key={planId}>
-                      <PlanName>
-                        {PLANS.find((p) => p.id === planId)?.name ?? planId}
-                      </PlanName>
-                      <PlanCount>{count}</PlanCount>
-                    </PlanRow>
-                  ))}
-                </PlanList>
-              )}
-            </Panel>
-          </Split>
+              <Twin>
+                <Panel>
+                  <PanelHead>
+                    <PanelTitle>Project status</PanelTitle>
+                    <QuietLink to={ROUTES.adminProjects}>Projects</QuietLink>
+                  </PanelHead>
+                  {Object.keys(stats.byProjectStatus).length === 0 ? (
+                    <EmptyNote>No status data.</EmptyNote>
+                  ) : (
+                    <MeterList>
+                      {Object.entries(stats.byProjectStatus)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([status, count]) => (
+                          <MeterRow key={status}>
+                            <MeterTop>
+                              <strong>{status}</strong>
+                              <span>
+                                {count} · {pct(count, totalProjects)}%
+                              </span>
+                            </MeterTop>
+                            <MeterTrack>
+                              <MeterFill $pct={pct(count, totalProjects)} />
+                            </MeterTrack>
+                          </MeterRow>
+                        ))}
+                    </MeterList>
+                  )}
+                </Panel>
+
+                <Panel>
+                  <PanelHead>
+                    <PanelTitle>Billing status</PanelTitle>
+                    <QuietLink to={ROUTES.adminSubscriptions}>Subs</QuietLink>
+                  </PanelHead>
+                  {Object.keys(stats.byBilling).length === 0 ? (
+                    <EmptyNote>No billing data.</EmptyNote>
+                  ) : (
+                    <MeterList>
+                      {Object.entries(stats.byBilling)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([status, count]) => (
+                          <MeterRow key={status}>
+                            <MeterTop>
+                              <strong>{status}</strong>
+                              <span>
+                                {count} · {pct(count, totalUsers)}%
+                              </span>
+                            </MeterTop>
+                            <MeterTrack>
+                              <MeterFill $pct={pct(count, totalUsers)} />
+                            </MeterTrack>
+                          </MeterRow>
+                        ))}
+                    </MeterList>
+                  )}
+                </Panel>
+              </Twin>
+            </Col>
+
+            <Col>
+              <Panel>
+                <PanelHead>
+                  <PanelTitle>Recent users</PanelTitle>
+                  <QuietLink to={ROUTES.adminUsers}>All</QuietLink>
+                </PanelHead>
+                {stats.recentUsers.length === 0 ? (
+                  <EmptyNote>No signups yet.</EmptyNote>
+                ) : (
+                  <CompactList>
+                    {stats.recentUsers.map((user) => (
+                      <CompactRow key={user.id}>
+                        <div style={{ minWidth: 0 }}>
+                          <Link to={ROUTES.adminUser(user.id)}>{user.name}</Link>
+                          <div>
+                            <Muted>{user.email}</Muted>
+                          </div>
+                        </div>
+                        <Pill $tone={user.isActive ? 'ok' : 'warn'}>
+                          {user.planId}
+                        </Pill>
+                      </CompactRow>
+                    ))}
+                  </CompactList>
+                )}
+              </Panel>
+
+              <Panel>
+                <PanelHead>
+                  <PanelTitle>Plan mix</PanelTitle>
+                  <QuietLink to={ROUTES.adminPlans}>Manage</QuietLink>
+                </PanelHead>
+                {stats.plans.length === 0 ? (
+                  <EmptyNote>No plan data.</EmptyNote>
+                ) : (
+                  <MeterList>
+                    {stats.plans.map((plan) => (
+                      <MeterRow key={plan.id}>
+                        <MeterTop>
+                          <strong>
+                            {PLANS.find((p) => p.id === plan.id)?.name ??
+                              plan.id}
+                          </strong>
+                          <span>
+                            {plan.users} · {pct(plan.users, totalUsers)}%
+                          </span>
+                        </MeterTop>
+                        <MeterTrack>
+                          <MeterFill $pct={pct(plan.users, totalUsers)} />
+                        </MeterTrack>
+                      </MeterRow>
+                    ))}
+                  </MeterList>
+                )}
+              </Panel>
+
+              <Panel>
+                <PanelHead>
+                  <PanelTitle>Quick links</PanelTitle>
+                </PanelHead>
+                <CompactList>
+                  <CompactRow>
+                    <Link to={ROUTES.adminUsage}>AI usage ledger</Link>
+                    <Muted>tokens</Muted>
+                  </CompactRow>
+                  <CompactRow>
+                    <Link to={ROUTES.adminSupport}>Support inbox</Link>
+                    <Muted>tickets</Muted>
+                  </CompactRow>
+                  <CompactRow>
+                    <Link to={ROUTES.adminTemplates}>Email templates</Link>
+                    <Muted>copy</Muted>
+                  </CompactRow>
+                  <CompactRow>
+                    <Link to={ROUTES.adminSettings}>System settings</Link>
+                    <Muted>flags</Muted>
+                  </CompactRow>
+                  <CompactRow>
+                    <Link to={ROUTES.adminReports}>Exports & logs</Link>
+                    <Muted>csv</Muted>
+                  </CompactRow>
+                </CompactList>
+              </Panel>
+            </Col>
+          </Layout>
         </>
       )}
     </Page>

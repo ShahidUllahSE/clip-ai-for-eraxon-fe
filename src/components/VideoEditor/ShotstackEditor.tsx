@@ -781,6 +781,7 @@ const buildTimelineJson = (
     transitionDuration?: number
     transitionSpeed?: TransitionSpeedId
     applyClipEffects?: boolean
+    randomizeClipEffects?: boolean
     clipEffects?: TransitionId[]
     zoomKeyframes?: Array<{ time: number; zoom: number }>
   } = {},
@@ -813,6 +814,7 @@ const buildTimelineJson = (
       end: Number(segment.end.toFixed(2)),
     })),
     applyClipEffects: Boolean(extras.applyClipEffects),
+    randomizeClipEffects: Boolean(extras.randomizeClipEffects),
     clipEffects: extras.clipEffects ?? [],
     zoomKeyframes: (extras.zoomKeyframes ?? []).map((frame) => ({
       time: Number(frame.time.toFixed(2)),
@@ -854,6 +856,7 @@ const buildTimelineJson = (
     crop: extras.crop ?? 'none',
     zoom: extras.zoom ?? 1,
     applyClipEffects: Boolean(extras.applyClipEffects),
+    randomizeClipEffects: Boolean(extras.randomizeClipEffects),
     clipEffects: extras.clipEffects ?? [],
     zoomKeyframes: (extras.zoomKeyframes ?? []).map((frame) => ({
       time: Number(frame.time.toFixed(2)),
@@ -906,6 +909,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
   const [videoZoom, setVideoZoom] = useState(1)
   const [zoomKeyframes, setZoomKeyframes] = useState<Array<{ time: number; zoom: number }>>([])
   const [applyClipEffects, setApplyClipEffects] = useState(false)
+  const [randomizeClipEffects, setRandomizeClipEffects] = useState(false)
   const [clipEffects, setClipEffects] = useState<TransitionId[]>([])
   const [videoTransition, setVideoTransition] = useState<TransitionId>('none')
   const [transitionSpeedId, setTransitionSpeedId] = useState<TransitionSpeedId>('smooth')
@@ -940,6 +944,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     transitionDuration,
     transitionSpeed: transitionSpeedId,
     applyClipEffects,
+    randomizeClipEffects,
     clipEffects,
     zoomKeyframes,
   }
@@ -1053,7 +1058,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     if (!sourceUrl) return
     const current = buildTimelineJson(sourceUrl, trimStart, trimEnd, keyframes, segments, selectedEffect, videoTransition, editorExtras)
     notifyTimelineChange(current)
-  }, [sourceUrl, trimStart, trimEnd, keyframes, segments, selectedEffect, videoTransition, playbackSpeed, cropPreset, captionsEnabled, captionText, captionCues, captionFontFamily, captionFontSize, captionColor, videoZoom, transitionSpeedId, transitionDuration, applyClipEffects, clipEffects, zoomKeyframes])
+  }, [sourceUrl, trimStart, trimEnd, keyframes, segments, selectedEffect, videoTransition, playbackSpeed, cropPreset, captionsEnabled, captionText, captionCues, captionFontFamily, captionFontSize, captionColor, videoZoom, transitionSpeedId, transitionDuration, applyClipEffects, randomizeClipEffects, clipEffects, zoomKeyframes])
 
   useEffect(() => {
     if (videoRef.current) {
@@ -1401,6 +1406,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     const fx = segs.map(() => videoTransition)
     setClipEffects(fx)
     setApplyClipEffects(true)
+    setRandomizeClipEffects(false)
     setActiveTool('transition')
     const name = TRANSITION_PRESETS.find((item) => item.id === videoTransition)?.name ?? videoTransition
     setToolMessage(`Applied ${name} to all ${segs.length} clips. Play to preview.`)
@@ -1416,23 +1422,26 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     )
     setClipEffects(fx)
     setApplyClipEffects(true)
+    setRandomizeClipEffects(true)
     setVideoTransition(fx[0] ?? 'punch')
     setActiveTool('transition')
     setToolMessage(
-      `Randomized Punch / Zoom in / Zoom out / Ken Burns across ${segs.length} clips. Makes the cut less repetitive.`,
+      `Randomized Punch / Zoom in / Zoom out / Ken Burns — export mixes these on every keep-cut.`,
     )
   }
 
   const clearClipEffects = () => {
     setApplyClipEffects(false)
+    setRandomizeClipEffects(false)
     setClipEffects([])
     setToolMessage('Per-clip effects cleared. Transitions work as before.')
   }
 
   const isRandomizedAll =
-    applyClipEffects &&
-    clipEffects.length > 1 &&
-    new Set(clipEffects).size > 1
+    randomizeClipEffects ||
+    (applyClipEffects &&
+      clipEffects.length > 1 &&
+      new Set(clipEffects).size > 1)
 
   const seekToTime = (nextTime: number) => {
     const clamped = clamp(nextTime, 0, totalDuration)
