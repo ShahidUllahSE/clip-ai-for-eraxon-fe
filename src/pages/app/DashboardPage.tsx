@@ -1,5 +1,12 @@
 import { Link } from 'react-router-dom'
-import { memo, startTransition, useCallback, useMemo, useState } from 'react'
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import styled, { keyframes } from 'styled-components'
 import { projectsApi } from '@/api'
 import { Button, ErrorText, Skeleton } from '@/components/ui'
@@ -706,10 +713,19 @@ function greeting() {
 
 export function DashboardPage() {
   const { user } = useAuth()
-  const { projects, loading } = useProjects()
+  const { projects, loading, resume, processingIds } = useProjects()
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState('')
+
+  // Keep batch jobs updating after navigate-away from New Project.
+  useEffect(() => {
+    for (const project of projects) {
+      if (isProcessing(project.status) && !processingIds.has(project.id)) {
+        void resume(project.id)
+      }
+    }
+  }, [projects, processingIds, resume])
   const plan = PLANS.find((p) => p.id === user?.planId)
   const planName = plan?.name ?? '—'
   const quota = user ? PLAN_EDIT_QUOTA[user.planId] : 50
