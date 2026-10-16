@@ -61,6 +61,8 @@ export interface ProjectOptions {
   zoomEffect: ZoomEffectId
   keepAudio: boolean
   audioNormalize: boolean
+  /** Drop flubs / repeated takes (opt-in — can cut heavily) */
+  removeMistakes: boolean
   /** ClipAI local studio tools (no API keys) */
   cropPreset: CropPreset
   colorGrade: ColorGrade
@@ -151,6 +153,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   zoomEffect: 'none',
   keepAudio: true,
   audioNormalize: true,
+  removeMistakes: false,
   cropPreset: 'center',
   colorGrade: 'clean',
   fadeInOut: true,

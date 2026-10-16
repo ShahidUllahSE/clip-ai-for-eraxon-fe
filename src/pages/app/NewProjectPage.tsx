@@ -1679,7 +1679,25 @@ export function NewProjectPage() {
                   }
                 />
               </Toggle>
+              {settings.featureFlags.retakeRemoval && (
+                <Toggle>
+                  Remove mistakes
+                  <input
+                    type="checkbox"
+                    checked={options.removeMistakes}
+                    onChange={(e) =>
+                      patchOptions("removeMistakes", e.target.checked)
+                    }
+                  />
+                </Toggle>
+              )}
             </ToggleGrid>
+            {settings.featureFlags.retakeRemoval && options.removeMistakes && (
+              <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>
+                Drops flubs and repeated takes (keeps the later take). Leave off
+                if you want the full speech preserved.
+              </HelpText>
+            )}
 
             <SectionLabel>Studio tools</SectionLabel>
             <FieldGrid>
