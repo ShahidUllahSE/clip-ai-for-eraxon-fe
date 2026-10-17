@@ -617,6 +617,22 @@ function stripTimeline(options: ProjectOptions | Partial<ProjectOptions>) {
   return rest;
 }
 
+/** Editor "Randomize on all" lives on timelineJson — batch strips that JSON. */
+function timelineWantsRandomize(timelineJson: unknown): boolean {
+  if (!timelineJson || typeof timelineJson !== "object") return false;
+  const json = timelineJson as {
+    timeline?: { randomizeClipEffects?: boolean; clipEffects?: unknown };
+    output?: { randomizeClipEffects?: boolean; clipEffects?: unknown };
+  };
+  if (json.timeline?.randomizeClipEffects || json.output?.randomizeClipEffects) {
+    return true;
+  }
+  const listed = json.timeline?.clipEffects ?? json.output?.clipEffects;
+  if (!Array.isArray(listed) || listed.length < 2) return false;
+  const unique = new Set(listed.filter((item) => typeof item === "string"));
+  return unique.size > 1;
+}
+
 function mergeSavedOptions(saved?: Partial<ProjectOptions>): ProjectOptions {
   if (!saved) return { ...DEFAULT_PROJECT_OPTIONS };
   return {
@@ -947,13 +963,20 @@ export function NewProjectPage() {
     setUploadStats(null);
     setBatchIndex(0);
     try {
-      const timelineJson =
-        !isBatch
-          ? ((await editorRef.current?.getTimelineJson()) ?? options.timelineJson)
-          : undefined;
+      // Peek editor timeline even for batch — Randomize-on-all is stored there,
+      // and batch clears timelineJson so we must promote it to zoomEffect.
+      const editorTimeline =
+        (await editorRef.current?.getTimelineJson()) ?? options.timelineJson;
+      const timelineJson = isBatch ? undefined : editorTimeline;
+      const zoomEffect =
+        options.zoomEffect === "random" ||
+        timelineWantsRandomize(editorTimeline)
+          ? "random"
+          : options.zoomEffect;
       const sharedOptions = {
         ...options,
-        timelineJson: isBatch ? undefined : timelineJson,
+        zoomEffect,
+        timelineJson,
       };
       const createdIds: string[] = [];
       const failures: string[] = [];
@@ -1451,7 +1474,7 @@ export function NewProjectPage() {
             <SectionLabel>Zoom effects</SectionLabel>
             <HelpText style={{ margin: "0 0 0.45rem", fontSize: "0.75rem" }}>
               {isBatch
-                ? "Pick one zoom for this batch. Every video gets the same effect on the finished file."
+                ? "Pick one zoom for this batch. Randomize mixes punch, zoom in/out, and Ken Burns on each cut inside every video."
                 : "Pick a zoom for the finished video. Randomize mixes punch, zoom in, zoom out, and Ken Burns on each cut."}
             </HelpText>
             <ZoomGrid>
