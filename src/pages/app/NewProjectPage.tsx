@@ -794,6 +794,14 @@ export function NewProjectPage() {
     setEditSetups(loadEditSetups(user?.id));
   }, [user?.id]);
 
+  // Entering batch hides the editor — promote Randomize so the Options chip + export keep it.
+  useEffect(() => {
+    if (!isBatch) return;
+    if (options.zoomEffect === "random") return;
+    if (!timelineWantsRandomize(options.timelineJson)) return;
+    setOptions((prev) => ({ ...prev, zoomEffect: "random" }));
+  }, [isBatch, options.timelineJson, options.zoomEffect]);
+
   const patchOptions = useCallback(
     <K extends keyof ProjectOptions>(key: K, value: ProjectOptions[K]) => {
       setActiveSetupId(null);
@@ -925,9 +933,15 @@ export function NewProjectPage() {
 
   const handleTimelineChange = useCallback(
     (json: unknown) => {
-      patchOptions("timelineJson", json as ProjectOptions["timelineJson"]);
+      // Keep Options chip in sync — batch strips timelineJson and only zoomEffect survives.
+      setActiveSetupId(null);
+      setOptions((prev) => ({
+        ...prev,
+        timelineJson: json as ProjectOptions["timelineJson"],
+        ...(timelineWantsRandomize(json) ? { zoomEffect: "random" as const } : {}),
+      }));
     },
-    [patchOptions],
+    [],
   );
 
   const onSubmit = async (event: FormEvent) => {
