@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import styled, { keyframes } from 'styled-components'
@@ -521,6 +522,9 @@ const PROCESSING_STATUSES = [
   'Uploading',
 ] as const
 
+/** Keep the grid light — each card can mount a video element. */
+const PAGE_SIZE = 12
+
 function isProcessing(status: string) {
   return (PROCESSING_STATUSES as readonly string[]).includes(status)
 }
@@ -530,11 +534,28 @@ const ProjectThumb = memo(function ProjectThumb({
 }: {
   project: VideoProject
 }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(false)
   const [ready, setReady] = useState(!project.previewUrl)
 
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || !project.previewUrl) return
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        setInView(true)
+        io.disconnect()
+      },
+      { rootMargin: '160px 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [project.previewUrl])
+
   return (
-    <Thumb $mode={project.mode}>
-      {project.previewUrl ? (
+    <Thumb ref={rootRef} $mode={project.mode}>
+      {project.previewUrl && inView ? (
         <video
           src={project.previewUrl}
           muted
@@ -544,7 +565,9 @@ const ProjectThumb = memo(function ProjectThumb({
           onError={() => setReady(true)}
         />
       ) : null}
-      {!ready && <ThumbShimmer $h="100%" $r="0" />}
+      {(!ready || (project.previewUrl && !inView)) && (
+        <ThumbShimmer $h="100%" $r="0" />
+      )}
       <ThumbOverlay />
       {isProcessing(project.status) && (
         <ThumbProcessing>AI editing…</ThumbProcessing>
@@ -704,6 +727,27 @@ const QuickText = styled.p`
   line-height: 1.45;
 `
 
+const Pager = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin: 0.85rem 0 0.25rem;
+`
+
+const PagerMeta = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textMuted};
+`
+
+const PagerActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+`
+
 function greeting() {
   const h = new Date().getHours()
   if (h < 12) return 'Good morning'
@@ -717,6 +761,8 @@ export function DashboardPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState('')
+  const [page, setPage] = useState(1)
+  const listTopRef = useRef<HTMLDivElement>(null)
 
   // Keep batch jobs updating after navigate-away from New Project.
   useEffect(() => {
@@ -744,6 +790,26 @@ export function DashboardPage() {
   )
   const completed = readyProjects.length
   const failed = projects.filter((p) => p.status === 'Failed').length
+  const totalPages = Math.max(1, Math.ceil(projects.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pageProjects = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE
+    return projects.slice(start, start + PAGE_SIZE)
+  }, [projects, safePage])
+  const rangeStart = projects.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1
+  const rangeEnd = Math.min(safePage * PAGE_SIZE, projects.length)
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages)
+  }, [page, totalPages])
+
+  const goToPage = useCallback((next: number) => {
+    startTransition(() => {
+      setPage(next)
+    })
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
   const firstName = user?.name?.split(' ')[0]
   const selectedReady = useMemo(
     () => readyProjects.filter((project) => selected.has(project.id)).map((p) => p.id),
@@ -880,7 +946,7 @@ export function DashboardPage() {
         </Stats>
       )}
 
-      <SectionHead>
+      <SectionHead ref={listTopRef}>
         <div>
           <SectionTitle>Your projects</SectionTitle>
           {!loading && (
@@ -945,16 +1011,46 @@ export function DashboardPage() {
           </Button>
         </Empty>
       ) : (
-        <Grid>
-          {projects.map((project) => (
-            <ProjectSelectCard
-              key={project.id}
-              project={project}
-              selected={selected.has(project.id)}
-              onToggle={toggleSelected}
-            />
-          ))}
-        </Grid>
+        <>
+          <Grid>
+            {pageProjects.map((project) => (
+              <ProjectSelectCard
+                key={project.id}
+                project={project}
+                selected={selected.has(project.id)}
+                onToggle={toggleSelected}
+              />
+            ))}
+          </Grid>
+          {projects.length > PAGE_SIZE && (
+            <Pager>
+              <PagerMeta>
+                Showing {rangeStart}–{rangeEnd} of {projects.length}
+              </PagerMeta>
+              <PagerActions>
+                <Button
+                  type="button"
+                  $variant="ghost"
+                  disabled={safePage <= 1}
+                  onClick={() => goToPage(safePage - 1)}
+                >
+                  Previous
+                </Button>
+                <PagerMeta>
+                  Page {safePage} of {totalPages}
+                </PagerMeta>
+                <Button
+                  type="button"
+                  $variant="ghost"
+                  disabled={safePage >= totalPages}
+                  onClick={() => goToPage(safePage + 1)}
+                >
+                  Next
+                </Button>
+              </PagerActions>
+            </Pager>
+          )}
+        </>
       )}
 
       <Quick>
