@@ -968,15 +968,15 @@ export function NewProjectPage() {
       const editorTimeline =
         (await editorRef.current?.getTimelineJson()) ?? options.timelineJson;
       const timelineJson = isBatch ? undefined : editorTimeline;
-      const zoomEffect =
+      const zoomEffect: ProjectOptions["zoomEffect"] =
         options.zoomEffect === "random" ||
         timelineWantsRandomize(editorTimeline)
           ? "random"
           : options.zoomEffect;
-      const sharedOptions = {
+      const sharedOptions: ProjectOptions = {
         ...options,
         zoomEffect,
-        timelineJson,
+        timelineJson: timelineJson as ProjectOptions["timelineJson"],
       };
       const createdIds: string[] = [];
       const failures: string[] = [];
