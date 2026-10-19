@@ -377,7 +377,12 @@ export const projectsApi = {
     URL.revokeObjectURL(objectUrl)
   },
 
-  async downloadBulk(ids?: string[]): Promise<void> {
+  async downloadBulk(ids: string[]): Promise<void> {
+    const selected = [...new Set(ids.filter(Boolean))].slice(0, 100)
+    if (!selected.length) {
+      throw new ApiError('Select at least one finished video to download.', 400)
+    }
+
     const token = getToken()
     const headers = new Headers({ 'Content-Type': 'application/json' })
     if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -387,7 +392,7 @@ export const projectsApi = {
       response = await fetch(`${API_BASE_URL}/projects/download-bulk`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(ids?.length ? { ids: ids.slice(0, 20) } : {}),
+        body: JSON.stringify({ ids: selected }),
       })
     } catch {
       throw new ApiError('Cannot reach the API to download these videos.', 503)
