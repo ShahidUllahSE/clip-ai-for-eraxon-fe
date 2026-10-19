@@ -524,6 +524,8 @@ const PROCESSING_STATUSES = [
 
 /** Keep the grid light — each card can mount a video element. */
 const PAGE_SIZE = 12
+/** Must match backend BULK_DOWNLOAD_MAX. */
+const BULK_DOWNLOAD_MAX = 100
 
 function isProcessing(status: string) {
   return (PROCESSING_STATUSES as readonly string[]).includes(status)
@@ -815,16 +817,23 @@ export function DashboardPage() {
     () => readyProjects.filter((project) => selected.has(project.id)).map((p) => p.id),
     [readyProjects, selected],
   )
+  const selectableReadyCount = Math.min(
+    readyProjects.length,
+    BULK_DOWNLOAD_MAX,
+  )
   const allReadySelected =
-    readyProjects.length > 0 &&
-    selectedReady.length === Math.min(readyProjects.length, 20)
+    selectableReadyCount > 0 && selectedReady.length === selectableReadyCount
 
   const toggleSelected = useCallback((id: string) => {
     startTransition(() => {
       setSelected((prev) => {
         const next = new Set(prev)
-        if (next.has(id)) next.delete(id)
-        else next.add(id)
+        if (next.has(id)) {
+          next.delete(id)
+          return next
+        }
+        if (next.size >= BULK_DOWNLOAD_MAX) return prev
+        next.add(id)
         return next
       })
     })
@@ -837,17 +846,28 @@ export function DashboardPage() {
         return
       }
       setSelected(
-        new Set(readyProjects.slice(0, 20).map((project) => project.id)),
+        new Set(
+          readyProjects.slice(0, BULK_DOWNLOAD_MAX).map((project) => project.id),
+        ),
       )
     })
   }, [allReadySelected, readyProjects])
 
-  const onBulkDownload = async (ids?: string[]) => {
+  const onBulkDownload = async (ids: string[]) => {
     if (downloading) return
+    const selectedIds = [...new Set(ids.filter(Boolean))].slice(
+      0,
+      BULK_DOWNLOAD_MAX,
+    )
+    if (!selectedIds.length) {
+      setDownloadError('Select at least one finished video to download.')
+      return
+    }
     setDownloadError('')
     setDownloading(true)
     try {
-      await projectsApi.downloadBulk(ids?.slice(0, 20))
+      await projectsApi.downloadBulk(selectedIds)
+      setSelected(new Set())
     } catch (err) {
       setDownloadError(
         err instanceof Error ? err.message : 'Could not download videos.',
@@ -953,9 +973,11 @@ export function DashboardPage() {
             <SectionLead>
               {projects.length === 0
                 ? 'No projects yet — start with a raw upload.'
-                : completed > 0
-                  ? 'Tick finished videos, then download the selected ones as one zip.'
-                  : `${projects.length} project${projects.length === 1 ? '' : 's'} in your library`}
+                : selectedReady.length > 0
+                  ? `${selectedReady.length} selected across pages · zip up to ${BULK_DOWNLOAD_MAX} at a time.`
+                  : completed > 0
+                    ? `Tick finished videos (keeps selection across pages), then download as one zip · up to ${BULK_DOWNLOAD_MAX}.`
+                    : `${projects.length} project${projects.length === 1 ? '' : 's'} in your library`}
             </SectionLead>
           )}
         </div>
@@ -969,8 +991,22 @@ export function DashboardPage() {
                   disabled={downloading || completed === 0}
                   onClick={toggleSelectAllReady}
                 >
-                  {allReadySelected ? 'Clear selection' : 'Select all ready'}
+                  {allReadySelected
+                    ? 'Clear selection'
+                    : completed > BULK_DOWNLOAD_MAX
+                      ? `Select ${BULK_DOWNLOAD_MAX} ready`
+                      : 'Select all ready'}
                 </Button>
+                {selectedReady.length > 0 && !allReadySelected && (
+                  <Button
+                    type="button"
+                    $variant="ghost"
+                    disabled={downloading}
+                    onClick={() => setSelected(new Set())}
+                  >
+                    Clear selection
+                  </Button>
+                )}
                 <Button
                   type="button"
                   disabled={downloading || selectedReady.length === 0}
