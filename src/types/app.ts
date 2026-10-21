@@ -45,6 +45,19 @@ export type ZoomEffectId =
   | 'zoom-out'
   | 'ken-burns'
   | 'random'
+/** Effects that can be mixed by Randomize. */
+export type RandomPoolEffect =
+  | 'punch'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'ken-burns'
+  | 'fade'
+  | 'slide-left'
+  | 'slide-right'
+  | 'blur'
+  | 'flash'
+  | 'shake'
+  | 'bounce'
 
 export interface ProjectOptions {
   captions: boolean
@@ -59,6 +72,8 @@ export interface ProjectOptions {
   keyframing: boolean
   keyframePreset: KeyframePreset
   zoomEffect: ZoomEffectId
+  /** Effects Randomize mixes across cuts (at least 2) */
+  randomPool: RandomPoolEffect[]
   keepAudio: boolean
   audioNormalize: boolean
   /** Drop flubs / repeated takes (opt-in — can cut heavily) */
@@ -151,6 +166,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   keyframing: true,
   keyframePreset: 'speaker-punch-in',
   zoomEffect: 'none',
+  randomPool: ['punch', 'zoom-in', 'zoom-out', 'ken-burns'],
   keepAudio: true,
   audioNormalize: true,
   removeMistakes: false,

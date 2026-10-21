@@ -592,6 +592,8 @@ interface Props {
   file: File | null
   durationSeconds: number
   onTimelineChange?: (json: any) => void
+  /** Effects "Randomize on all" picks from (default: the 4 zoom moves) */
+  randomPool?: TransitionId[]
   onCutSaved?: (file: File | null) => void
   onCaptionsChange?: (next: {
     enabled: boolean
@@ -641,6 +643,8 @@ type TransitionId =
   | 'ken-burns'
   | 'blur'
   | 'flash'
+  | 'shake'
+  | 'bounce'
 
 type TransitionPreset = {
   id: TransitionId
@@ -669,6 +673,8 @@ const TRANSITION_PRESETS: TransitionPreset[] = [
   { id: 'slide-right', name: 'Slide →', description: 'Drift right', accent: 'linear-gradient(270deg, #7c3aed, #a78bfa)' },
   { id: 'blur', name: 'Blur', description: 'Soft dissolve', accent: 'linear-gradient(135deg, #38bdf8, #c4b5fd)' },
   { id: 'flash', name: 'Flash', description: 'White flash cut', accent: 'linear-gradient(135deg, #ffffff, #7c3aed)' },
+  { id: 'shake', name: 'Shake', description: 'Handheld camera shake', accent: 'linear-gradient(135deg, #ef4444, #7c3aed)' },
+  { id: 'bounce', name: 'Bounce zoom', description: 'Quick zoom in and back', accent: 'linear-gradient(135deg, #22c55e, #7c3aed)' },
 ]
 
 const TRANSITION_SPEED_PRESETS = [
@@ -784,6 +790,7 @@ const buildTimelineJson = (
     randomizeClipEffects?: boolean
     clipEffects?: TransitionId[]
     zoomKeyframes?: Array<{ time: number; zoom: number }>
+    transitionPick?: number
   } = {},
 ) => ({
   timeline: {
@@ -816,6 +823,8 @@ const buildTimelineJson = (
     applyClipEffects: Boolean(extras.applyClipEffects),
     randomizeClipEffects: Boolean(extras.randomizeClipEffects),
     clipEffects: extras.clipEffects ?? [],
+    /** Bumps on every user transition pick so the page can tell latest pick. */
+    transitionPick: extras.transitionPick ?? 0,
     zoomKeyframes: (extras.zoomKeyframes ?? []).map((frame) => ({
       time: Number(frame.time.toFixed(2)),
       zoom: Number(frame.zoom.toFixed(2)),
@@ -892,7 +901,7 @@ const seekVideoTo = (video: HTMLVideoElement, time: number) => new Promise<void>
 })
 
 export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function ShotstackEditor(
-  { file, durationSeconds, onTimelineChange, onCutSaved, onCaptionsChange }: Props,
+  { file, durationSeconds, onTimelineChange, onCutSaved, onCaptionsChange, randomPool }: Props,
   ref,
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -911,6 +920,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
   const [applyClipEffects, setApplyClipEffects] = useState(false)
   const [randomizeClipEffects, setRandomizeClipEffects] = useState(false)
   const [clipEffects, setClipEffects] = useState<TransitionId[]>([])
+  const [transitionPick, setTransitionPick] = useState(0)
   const [videoTransition, setVideoTransition] = useState<TransitionId>('none')
   const [transitionSpeedId, setTransitionSpeedId] = useState<TransitionSpeedId>('smooth')
   const [selectedEffect, setSelectedEffect] = useState<EffectPreset>(EFFECT_PRESETS[0])
@@ -947,6 +957,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     randomizeClipEffects,
     clipEffects,
     zoomKeyframes,
+    transitionPick,
   }
 
   const notifyTimelineChange = (json: any) => {
@@ -1035,6 +1046,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     setVideoZoom(1)
     setZoomKeyframes([])
     setApplyClipEffects(false)
+    setRandomizeClipEffects(false)
     setClipEffects([])
     setVideoTransition('punch')
     setCaptionsEnabled(false)
@@ -1058,7 +1070,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     if (!sourceUrl) return
     const current = buildTimelineJson(sourceUrl, trimStart, trimEnd, keyframes, segments, selectedEffect, videoTransition, editorExtras)
     notifyTimelineChange(current)
-  }, [sourceUrl, trimStart, trimEnd, keyframes, segments, selectedEffect, videoTransition, playbackSpeed, cropPreset, captionsEnabled, captionText, captionCues, captionFontFamily, captionFontSize, captionColor, videoZoom, transitionSpeedId, transitionDuration, applyClipEffects, randomizeClipEffects, clipEffects, zoomKeyframes])
+  }, [sourceUrl, trimStart, trimEnd, keyframes, segments, selectedEffect, videoTransition, playbackSpeed, cropPreset, captionsEnabled, captionText, captionCues, captionFontFamily, captionFontSize, captionColor, videoZoom, transitionSpeedId, transitionDuration, applyClipEffects, randomizeClipEffects, clipEffects, zoomKeyframes, transitionPick])
 
   useEffect(() => {
     if (videoRef.current) {
@@ -1344,7 +1356,9 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
   }
 
   const applyTransition = (transitionId: TransitionId) => {
+    setTransitionPick((n) => n + 1)
     setApplyClipEffects(false)
+    setRandomizeClipEffects(false)
     setClipEffects([])
     setVideoTransition(transitionId)
     setActiveTool('transition')
@@ -1404,6 +1418,7 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     }
     const segs = ensureClipSegments()
     const fx = segs.map(() => videoTransition)
+    setTransitionPick((n) => n + 1)
     setClipEffects(fx)
     setApplyClipEffects(true)
     setRandomizeClipEffects(false)
@@ -1413,12 +1428,12 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
   }
 
   const randomizeEffectsOnAllClips = () => {
+    setTransitionPick((n) => n + 1)
     const segs = ensureClipSegments()
+    const pool =
+      randomPool && randomPool.length >= 2 ? randomPool : RANDOM_TRANSITION_POOL
     const fx = segs.map(
-      () =>
-        RANDOM_TRANSITION_POOL[
-          Math.floor(Math.random() * RANDOM_TRANSITION_POOL.length)
-        ] ?? 'punch',
+      () => pool[Math.floor(Math.random() * pool.length)] ?? 'punch',
     )
     setClipEffects(fx)
     setApplyClipEffects(true)
@@ -1426,11 +1441,14 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
     setVideoTransition(fx[0] ?? 'punch')
     setActiveTool('transition')
     setToolMessage(
-      `Randomized Punch / Zoom in / Zoom out / Ken Burns — export mixes these on every keep-cut.`,
+      `Randomized ${pool
+        .map((id) => TRANSITION_PRESETS.find((item) => item.id === id)?.name ?? id)
+        .join(' / ')} — export mixes these on every keep-cut.`,
     )
   }
 
   const clearClipEffects = () => {
+    setTransitionPick((n) => n + 1)
     setApplyClipEffects(false)
     setRandomizeClipEffects(false)
     setClipEffects([])
@@ -1575,6 +1593,19 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
       const blurAmt = (1 - softEased) * 7
       transitionFilterExtra = blurAmt > 0.05 ? ` blur(${blurAmt.toFixed(2)}px)` : ''
       effectiveOpacity = clamp(0.45 + softEased * 0.55, 0.45, 1)
+      break
+    }
+    case 'shake': {
+      // Mirrors export: fast jitter that settles over the opening window.
+      const decay = Math.max(0, 1 - rawTransitionProgress * 2)
+      const t = rawTransitionProgress * localDuration
+      effectiveZoom = 1.1
+      effectiveTranslateX = Math.sin(t * 52) * 10 * decay
+      effectiveTranslateY = Math.cos(t * 41) * 10 * decay
+      break
+    }
+    case 'bounce': {
+      effectiveZoom = 1 + 0.22 * Math.sin(Math.min(1, rawTransitionProgress * 2) * Math.PI)
       break
     }
     case 'flash': {
