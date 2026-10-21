@@ -17,6 +17,7 @@ import {
   DEFAULT_PROJECT_OPTIONS,
   type EditingModeId,
   type ProjectOptions,
+  type RandomPoolEffect,
   type UploadProgress,
 } from "@/types/app";
 import { formatBytes, formatDuration, validateVideoFile } from "@/utils/video";
@@ -556,6 +557,21 @@ const ZOOM_EFFECTS: {
   },
 ];
 
+/** Effects the client can tick for the Randomize mix. */
+const RANDOM_POOL_CHOICES: { id: RandomPoolEffect; name: string }[] = [
+  { id: "punch", name: "Punch zoom" },
+  { id: "zoom-in", name: "Zoom in" },
+  { id: "zoom-out", name: "Zoom out" },
+  { id: "ken-burns", name: "Ken Burns" },
+  { id: "fade", name: "Fade" },
+  { id: "slide-left", name: "Slide ←" },
+  { id: "slide-right", name: "Slide →" },
+  { id: "blur", name: "Blur" },
+  { id: "flash", name: "Flash" },
+  { id: "shake", name: "Shake" },
+  { id: "bounce", name: "Bounce zoom" },
+];
+
 type QueuedClip = { file: File; durationSeconds: number };
 
 type SavedStudioPrefs = {
@@ -631,6 +647,40 @@ function timelineWantsRandomize(timelineJson: unknown): boolean {
   if (!Array.isArray(listed) || listed.length < 2) return false;
   const unique = new Set(listed.filter((item) => typeof item === "string"));
   return unique.size > 1;
+}
+
+/** Editor counter that bumps on every user transition pick (0 = none yet). */
+function timelinePick(timelineJson: unknown): number {
+  if (!timelineJson || typeof timelineJson !== "object") return 0;
+  const pick = (timelineJson as { timeline?: { transitionPick?: unknown } })
+    .timeline?.transitionPick;
+  return typeof pick === "number" ? pick : 0;
+}
+
+/**
+ * Zoom the editor's transition pick asks for: "random" for Randomize/mixed,
+ * the per-clip or single transition otherwise. Non-zoom transitions (fade,
+ * slide, blur, flash) map to "none" so the export uses the editor's effect.
+ */
+function timelineZoomChoice(
+  timelineJson: unknown,
+): ProjectOptions["zoomEffect"] | null {
+  if (!timelineJson || typeof timelineJson !== "object") return null;
+  if (timelineWantsRandomize(timelineJson)) return "random";
+  const json = timelineJson as {
+    timeline?: {
+      applyClipEffects?: boolean;
+      clipEffects?: unknown;
+      transition?: { type?: unknown } | null;
+    };
+  };
+  const listed = json.timeline?.clipEffects;
+  const picked =
+    json.timeline?.applyClipEffects && Array.isArray(listed)
+      ? listed[0]
+      : json.timeline?.transition?.type;
+  const match = ZOOM_EFFECTS.find((item) => item.id === picked);
+  return match ? match.id : "none";
 }
 
 function mergeSavedOptions(saved?: Partial<ProjectOptions>): ProjectOptions {
@@ -794,14 +844,6 @@ export function NewProjectPage() {
     setEditSetups(loadEditSetups(user?.id));
   }, [user?.id]);
 
-  // Entering batch hides the editor — promote Randomize so the Options chip + export keep it.
-  useEffect(() => {
-    if (!isBatch) return;
-    if (options.zoomEffect === "random") return;
-    if (!timelineWantsRandomize(options.timelineJson)) return;
-    setOptions((prev) => ({ ...prev, zoomEffect: "random" }));
-  }, [isBatch, options.timelineJson, options.zoomEffect]);
-
   const patchOptions = useCallback(
     <K extends keyof ProjectOptions>(key: K, value: ProjectOptions[K]) => {
       setActiveSetupId(null);
@@ -931,14 +973,40 @@ export function NewProjectPage() {
     if (next) void onFileB(next);
   };
 
+  // Last editor transition pick seen. zoomEffect follows the editor only on a
+  // new pick, so a later Options chip click still wins (latest pick).
+  const editorPickRef = useRef(0);
+  /** Returns a pure updater for zoomEffect; records the editor pick in the ref. */
+  const takeEditorZoom = (json: unknown) => {
+    const pick = timelinePick(json);
+    const isNewPick = pick > 0 && pick !== editorPickRef.current;
+    editorPickRef.current = pick;
+    const choice = isNewPick ? timelineZoomChoice(json) : null;
+    return (current: ProjectOptions["zoomEffect"]): ProjectOptions["zoomEffect"] =>
+      choice ?? current;
+  };
+
+  const toggleRandomPool = (effect: RandomPoolEffect) => {
+    const current = options.randomPool;
+    const next = current.includes(effect)
+      ? current.filter((item) => item !== effect)
+      : RANDOM_POOL_CHOICES.map((item) => item.id).filter(
+          (id) => id === effect || current.includes(id),
+        );
+    // Randomize needs at least 2 effects to mix.
+    if (next.length < 2) return;
+    patchOptions("randomPool", next);
+  };
+
   const handleTimelineChange = useCallback(
     (json: unknown) => {
       // Keep Options chip in sync — batch strips timelineJson and only zoomEffect survives.
       setActiveSetupId(null);
+      const nextZoom = takeEditorZoom(json);
       setOptions((prev) => ({
         ...prev,
         timelineJson: json as ProjectOptions["timelineJson"],
-        ...(timelineWantsRandomize(json) ? { zoomEffect: "random" as const } : {}),
+        zoomEffect: nextZoom(prev.zoomEffect),
       }));
     },
     [],
@@ -982,11 +1050,8 @@ export function NewProjectPage() {
       const editorTimeline =
         (await editorRef.current?.getTimelineJson()) ?? options.timelineJson;
       const timelineJson = isBatch ? undefined : editorTimeline;
-      const zoomEffect: ProjectOptions["zoomEffect"] =
-        options.zoomEffect === "random" ||
-        timelineWantsRandomize(editorTimeline)
-          ? "random"
-          : options.zoomEffect;
+      // Latest pick wins: editor Apply/Randomize or the Options zoom chip.
+      const zoomEffect = takeEditorZoom(editorTimeline)(options.zoomEffect);
       const sharedOptions: ProjectOptions = {
         ...options,
         zoomEffect,
@@ -1377,6 +1442,7 @@ export function NewProjectPage() {
                     file={file}
                     durationSeconds={duration}
                     onTimelineChange={handleTimelineChange}
+                    randomPool={options.randomPool}
                     onCaptionsChange={({
                       enabled,
                       position,
@@ -1488,8 +1554,8 @@ export function NewProjectPage() {
             <SectionLabel>Zoom effects</SectionLabel>
             <HelpText style={{ margin: "0 0 0.45rem", fontSize: "0.75rem" }}>
               {isBatch
-                ? "Pick one zoom for this batch. Randomize mixes punch, zoom in/out, and Ken Burns on each cut inside every video."
-                : "Pick a zoom for the finished video. Randomize mixes punch, zoom in, zoom out, and Ken Burns on each cut."}
+                ? "Pick one zoom for this batch. Randomize mixes the effects you tick below on each cut inside every video."
+                : "Pick a zoom for the finished video. Randomize mixes the effects you tick below on each cut."}
             </HelpText>
             <ZoomGrid>
               {availableZoomEffects.map((item) => (
@@ -1504,6 +1570,32 @@ export function NewProjectPage() {
                 </ZoomChip>
               ))}
             </ZoomGrid>
+            {options.zoomEffect === "random" && (
+              <>
+                <SectionLabel>Randomize mix</SectionLabel>
+                <SetupList>
+                  {RANDOM_POOL_CHOICES.map((item) => {
+                    const on = options.randomPool.includes(item.id);
+                    return (
+                      <SetupChip
+                        key={item.id}
+                        type="button"
+                        $active={on}
+                        aria-pressed={on}
+                        onClick={() => toggleRandomPool(item.id)}
+                      >
+                        {on ? "✓ " : ""}
+                        {item.name}
+                      </SetupChip>
+                    );
+                  })}
+                </SetupList>
+                <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>
+                  Tick at least 2. Each cut gets one of these, shuffled so all
+                  of them show up evenly.
+                </HelpText>
+              </>
+            )}
 
             <SectionLabel>Edit settings</SectionLabel>
             <FieldGrid>
