@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import {
@@ -237,6 +237,37 @@ const VideoBox = styled.div`
   }
 `
 
+const MediaLoading = styled.div`
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  gap: 0.55rem;
+  background: rgba(12, 12, 16, 0.55);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    width: 1.45rem;
+    height: 1.45rem;
+    border-radius: 50%;
+    border: 2px solid rgba(248, 250, 252, 0.25);
+    border-top-color: #c4b5fd;
+    animation: mediaSpin 0.75s linear infinite;
+  }
+
+  @keyframes mediaSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+`
+
 const PreviewFoot = styled.p`
   margin: 0.65rem 0 0;
   text-align: center;
@@ -407,8 +438,16 @@ export function ProjectDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [lookupDone, setLookupDone] = useState(Boolean(project))
-  const processing =
-    processingIds.has(id) || isProjectProcessing(project?.status ?? '')
+  const [mediaReady, setMediaReady] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  // Status wins over processingIds — otherwise Completed still shows the AI
+  // spinner while the poll loop finishes clearing the id.
+  const processing = isProjectProcessing(project?.status ?? '')
+  const awaitingPoll =
+    !processing &&
+    processingIds.has(id) &&
+    project?.status !== 'Completed' &&
+    project?.status !== 'Failed'
 
   useEffect(() => {
     if (fromSubmit) upsert(fromSubmit)
@@ -453,6 +492,33 @@ export function ProjectDetailPage() {
     project.status === 'Completed' && project.outputUrl
       ? project.outputUrl
       : project.previewUrl || project.outputUrl
+
+  useEffect(() => {
+    setMediaReady(false)
+  }, [mediaUrl])
+
+  useEffect(() => {
+    if (!mediaUrl || processing || project.status !== 'Completed') return
+    const link = document.createElement('link')
+    link.rel = 'preload'
+    link.as = 'video'
+    link.href = mediaUrl
+    document.head.appendChild(link)
+    return () => {
+      link.remove()
+    }
+  }, [mediaUrl, processing, project.status])
+
+  const onMediaReady = () => {
+    setMediaReady(true)
+    const el = videoRef.current
+    if (!el || processing) return
+    // Start playback as soon as enough data is buffered for smooth start.
+    void el.play().catch(() => {
+      /* autoplay may be blocked — controls still work */
+    })
+  }
+
   const removedSeconds =
     typeof project.analysis?.removedSeconds === 'number'
       ? project.analysis.removedSeconds
@@ -579,20 +645,30 @@ export function ProjectDetailPage() {
                 <VideoBox>
                   <video
                     key={mediaUrl}
+                    ref={videoRef}
                     src={mediaUrl}
                     controls={!processing}
                     playsInline
+                    preload="auto"
                     muted={processing}
                     data-dimmed={processing ? 'true' : 'false'}
+                    onLoadedData={onMediaReady}
+                    onCanPlay={onMediaReady}
+                    onError={() => setMediaReady(true)}
                   />
-                  {processing && (
+                  {processing || awaitingPoll ? (
                     <AiProcessingOverlay
                       status={project.status}
                       progress={project.progressPercent}
                     />
+                  ) : (
+                    project.status === 'Completed' &&
+                    !mediaReady && (
+                      <MediaLoading>Loading export…</MediaLoading>
+                    )
                   )}
                 </VideoBox>
-              ) : processing ? (
+              ) : processing || awaitingPoll ? (
                 <VideoBox>
                   <AiProcessingOverlay
                     status={project.status}
