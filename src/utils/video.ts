@@ -99,6 +99,13 @@ export async function validateVideoFile(file: File): Promise<{
         error: `Video is too long. Maximum duration is ${UPLOAD_LIMITS.maxDurationSeconds / 60} minutes.`,
       }
     }
+    // Tiny / unreadable exports often show as 0:00 and break the batch.
+    if (durationSeconds < 0.5) {
+      return {
+        ok: false,
+        error: 'Video is too short or unreadable. Use a clip of at least 1 second.',
+      }
+    }
     return { ok: true, durationSeconds }
   } catch {
     return {

@@ -40,6 +40,35 @@ function chunkBytes(fileSize: number, chunkSize: number, index: number) {
   return Math.max(0, Math.min(chunkSize, fileSize - index * chunkSize))
 }
 
+function mimeFromFilename(filename: string) {
+  const lower = filename.toLowerCase()
+  if (lower.endsWith('.mp4')) return 'video/mp4'
+  if (lower.endsWith('.mov')) return 'video/quicktime'
+  if (lower.endsWith('.webm')) return 'video/webm'
+  return 'application/octet-stream'
+}
+
+function chunkErrorMessage(status: number, body: string) {
+  try {
+    const parsed = JSON.parse(body) as { message?: string }
+    if (parsed?.message) return parsed.message
+  } catch {
+    // Non-JSON (proxy HTML) — map common statuses.
+  }
+  if (status === 413) {
+    return 'Upload chunk was rejected as too large by the server or proxy. Try again after the latest update (smaller chunks).'
+  }
+  if (status === 401 || status === 403) {
+    return 'Upload was unauthorized. Sign in again and retry.'
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return 'Upload gateway timed out or was unavailable. Retry in a moment.'
+  }
+  return status
+    ? `Chunk upload failed (HTTP ${status}).`
+    : 'Chunk upload failed.'
+}
+
 function uploadChunk(
   sessionId: string,
   index: number,
@@ -66,13 +95,12 @@ function uploadChunk(
         resolve()
         return
       }
-      let message = 'Chunk upload failed.'
-      try {
-        message = JSON.parse(xhr.responseText)?.message || message
-      } catch {
-        // Keep the safe fallback message.
-      }
-      reject(new ApiError(message, xhr.status || 500))
+      reject(
+        new ApiError(
+          chunkErrorMessage(xhr.status || 500, xhr.responseText || ''),
+          xhr.status || 500,
+        ),
+      )
     }
     const form = new FormData()
     form.append('chunk', chunk, `chunk-${index}`)
@@ -85,11 +113,12 @@ async function uploadFileResumable(
   durationSeconds: number,
   onProgress?: (progress: UploadProgress) => void,
 ): Promise<UploadResponse> {
+  const mimeType = file.type || mimeFromFilename(file.name)
   const fingerprint = [
     file.name,
     file.size,
     file.lastModified,
-    file.type,
+    mimeType,
   ].join(':')
   const initialized = await apiFetch<UploadSessionResponse>(
     '/uploads/sessions',
@@ -98,7 +127,7 @@ async function uploadFileResumable(
       body: JSON.stringify({
         fingerprint,
         filename: file.name,
-        mimeType: file.type,
+        mimeType,
         totalSize: file.size,
         durationSeconds,
       }),
@@ -145,7 +174,7 @@ async function uploadFileResumable(
     const start = index * session.chunkSize
     const chunk = file.slice(start, Math.min(file.size, start + session.chunkSize))
     let lastError: unknown
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 5; attempt++) {
       try {
         await uploadChunk(session.id, index, chunk, (loaded) => {
           emit(completedBytes + loaded)
@@ -154,8 +183,13 @@ async function uploadFileResumable(
         break
       } catch (error) {
         lastError = error
-        if (attempt < 3) {
-          await new Promise((resolve) => setTimeout(resolve, attempt * 1000))
+        const status = error instanceof ApiError ? error.status : 0
+        // Don't spin on permanent client/proxy rejections.
+        if (status === 401 || status === 403 || status === 413) break
+        if (attempt < 5) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.min(8000, attempt * 1200)),
+          )
         }
       }
     }
