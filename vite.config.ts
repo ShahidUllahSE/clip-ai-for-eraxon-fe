@@ -7,7 +7,8 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   server: {
-    port: 5175,
+    // 5175 is used by LegendPips on this machine — keep ClipAI on its own port.
+    port: 5176,
     strictPort: true,
     proxy: {
       '/api': {
