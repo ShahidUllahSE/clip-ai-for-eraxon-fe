@@ -1566,11 +1566,10 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
       break
     }
     case 'zoom-out': {
-      // Start tight, pull back to reveal
-      const zoomAmount = 0.55
-      effectiveZoom = clamp(1 + zoomAmount - eased * zoomAmount, 1, 1.55)
-      effectiveTranslateX = eased * 8
-      effectiveTranslateY = eased * -4
+      // Basic zoom out: slightly in → full frame, no drift. Matches the
+      // export (ZOOM_OUT_FROM in backend ffmpeg.ts).
+      const zoomAmount = 0.15
+      effectiveZoom = clamp(1 + zoomAmount - eased * zoomAmount, 1, 1 + zoomAmount)
       break
     }
     case 'fade':
