@@ -1515,13 +1515,14 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
   let rawTransitionProgress = 0
   if (previewTransition === 'none') {
     rawTransitionProgress = 0
+  } else if (previewTransition === 'zoom-out') {
+    // One steady zoom out over the whole video, like the export — not
+    // restarted per clip.
+    rawTransitionProgress = clamp((playhead - trimStart) / clipSpan, 0, 1)
   } else if (applyClipEffects) {
     const active = segments[activeClipIndex] ?? { start: trimStart, end: trimEnd }
     const span = Math.max(0.2, active.end - active.start)
     rawTransitionProgress = clamp((playhead - active.start) / span, 0, 1)
-  } else if (previewTransition === 'zoom-out') {
-    const windowStart = Math.max(trimStart, trimEnd - localDuration)
-    rawTransitionProgress = clamp((playhead - windowStart) / localDuration, 0, 1)
   } else if (previewTransition === 'ken-burns') {
     rawTransitionProgress = clamp((playhead - trimStart) / clipSpan, 0, 1)
   } else if (previewTransition === 'punch') {
@@ -1566,10 +1567,14 @@ export const ShotstackEditor = forwardRef<ShotstackEditorHandle, Props>(function
       break
     }
     case 'zoom-out': {
-      // Basic zoom out: slightly in → full frame, no drift. Matches the
-      // export (ZOOM_OUT_FROM in backend ffmpeg.ts).
-      const zoomAmount = 0.15
-      effectiveZoom = clamp(1 + zoomAmount - eased * zoomAmount, 1, 1 + zoomAmount)
+      // Basic zoom out: slightly in → full frame at a steady pace, no drift.
+      // Matches the export (ZOOM_OUT_FROM in backend ffmpeg.ts).
+      const zoomAmount = 0.2
+      effectiveZoom = clamp(
+        1 + zoomAmount - rawTransitionProgress * zoomAmount,
+        1,
+        1 + zoomAmount,
+      )
       break
     }
     case 'fade':
