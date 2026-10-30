@@ -559,6 +559,7 @@ const ZOOM_EFFECTS: {
 
 /** Effects the client can tick for the Randomize mix. */
 const RANDOM_POOL_CHOICES: { id: RandomPoolEffect; name: string }[] = [
+  { id: "none", name: "No effect" },
   { id: "punch", name: "Punch zoom" },
   { id: "zoom-in", name: "Zoom in" },
   { id: "zoom-out", name: "Zoom out" },

@@ -45,8 +45,9 @@ export type ZoomEffectId =
   | 'zoom-out'
   | 'ken-burns'
   | 'random'
-/** Effects that can be mixed by Randomize. */
+/** Effects that can be mixed by Randomize ('none' = a still cut). */
 export type RandomPoolEffect =
+  | 'none'
   | 'punch'
   | 'zoom-in'
   | 'zoom-out'
