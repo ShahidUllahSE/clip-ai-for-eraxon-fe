@@ -79,6 +79,8 @@ export interface ProjectOptions {
   audioNormalize: boolean
   /** Drop flubs / repeated takes (opt-in — can cut heavily) */
   removeMistakes: boolean
+  /** ASMR: randomly add non-dialog sound bits between the dialog */
+  asmrSoundBits: boolean
   /** ClipAI local studio tools (no API keys) */
   cropPreset: CropPreset
   colorGrade: ColorGrade
@@ -171,6 +173,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   keepAudio: true,
   audioNormalize: true,
   removeMistakes: false,
+  asmrSoundBits: false,
   cropPreset: 'center',
   colorGrade: 'clean',
   fadeInOut: true,
