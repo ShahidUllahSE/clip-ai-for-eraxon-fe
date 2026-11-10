@@ -1828,27 +1828,6 @@ export function NewProjectPage() {
                 if you want the full speech preserved.
               </HelpText>
             )}
-            {mode === "asmr" && (
-              <>
-                <ToggleGrid>
-                  <Toggle>
-                    Add ASMR sound bits
-                    <input
-                      type="checkbox"
-                      checked={options.asmrSoundBits}
-                      onChange={(e) =>
-                        patchOptions("asmrSoundBits", e.target.checked)
-                      }
-                    />
-                  </Toggle>
-                </ToggleGrid>
-                <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>
-                  ASMR keeps only dialog by default. Turn this on to randomly
-                  drop in short non-dialog sound moments (packaging, taps) between
-                  the speech.
-                </HelpText>
-              </>
-            )}
 
             <SectionLabel>Studio tools</SectionLabel>
             <FieldGrid>
