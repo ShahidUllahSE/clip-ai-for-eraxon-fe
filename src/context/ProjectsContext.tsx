@@ -50,7 +50,14 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     }
     try {
       const list = await projectsApi.list(user.id)
-      setProjects(list)
+      // The list leaves out heavy fields (analysis, editPlan); keep the ones
+      // already loaded for a project instead of dropping them on every refresh.
+      setProjects((prev) =>
+        list.map((item) => {
+          const loaded = prev.find((p) => p.id === item.id)
+          return loaded ? { ...loaded, ...item } : item
+        }),
+      )
     } finally {
       setLoading(false)
     }

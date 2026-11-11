@@ -17,7 +17,7 @@ import {
 import { projectsApi } from '@/api'
 import { useProjects } from '@/context/ProjectsContext'
 import { ROUTES } from '@/constants'
-import type { VideoProject } from '@/types/app'
+import type { RemovedMistake, VideoProject } from '@/types/app'
 import {
   formatBytes,
   formatDuration,
@@ -25,6 +25,134 @@ import {
   optionsSummary,
   statusTone,
 } from '@/utils/video'
+
+/** Stable key for a removed-mistake stretch (source timeline). */
+const mistakeKey = (m: { start: number; end: number }) =>
+  `${m.start.toFixed(2)}-${m.end.toFixed(2)}`
+
+type Span = { start: number; end: number }
+type ManualState = { add: Span[]; remove: Span[] }
+
+const MistakesCard = styled.div`
+  margin-top: 0.85rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 14px;
+  border: 1px solid rgba(124, 58, 237, 0.14);
+  background: #fbfaff;
+  display: grid;
+  gap: 0.9rem;
+
+  > strong {
+    font-size: 1rem;
+    color: #1e1b4b;
+  }
+`
+
+const SectionLabel = styled.div`
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+`
+
+const MistakeList = styled.div`
+  display: grid;
+  gap: 0.4rem;
+`
+
+const MistakeRow = styled.div`
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 0.85rem;
+  color: #1f2937;
+  cursor: default;
+
+  input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    accent-color: #7c3aed;
+    cursor: pointer;
+  }
+`
+
+const TimePill = styled.span`
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.1);
+  color: #5b21b6;
+  font-weight: 600;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(124, 58, 237, 0.18);
+  }
+`
+
+const MistakeText = styled.span`
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`
+
+const RangeRow = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+`
+
+const Field = styled.label`
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: #6b7280;
+`
+
+const ButtonRow = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+
+  > * {
+    width: 100%;
+  }
+`
+
+const ManualList = styled.div`
+  display: grid;
+  gap: 0.4rem;
+`
+
+const ManualRow = styled.div`
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px dashed rgba(124, 58, 237, 0.3);
+  font-size: 0.85rem;
+  color: #1f2937;
+`
+
+const ActionTag = styled.span<{ $add?: boolean }>`
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: ${({ $add }) => ($add ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.1)')};
+  color: ${({ $add }) => ($add ? '#047857' : '#b91c1c')};
+`
 
 const fade = keyframes`
   from { opacity: 0; transform: translateY(0.35rem); }
@@ -439,6 +567,13 @@ export function ProjectDetailPage() {
   const [downloading, setDownloading] = useState(false)
   const [lookupDone, setLookupDone] = useState(Boolean(project))
   const [mediaReady, setMediaReady] = useState(false)
+  // null = use what the last render already has; set once the client ticks boxes
+  const [putBackKeys, setPutBackKeys] = useState<string[] | null>(null)
+  // Manual add-back / cut-out ranges; null = use what the last render has
+  const [manualDraft, setManualDraft] = useState<ManualState | null>(null)
+  const [rangeStart, setRangeStart] = useState('')
+  const [rangeEnd, setRangeEnd] = useState('')
+  const [rerendering, setRerendering] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   // Status wins over processingIds — otherwise Completed still shows the AI
   // spinner while the poll loop finishes clearing the id.
@@ -473,6 +608,29 @@ export function ProjectDetailPage() {
     if (project) setTitle(project.generatedTitle || project.title)
   }, [project])
 
+  const mediaUrl =
+    project?.status === 'Completed' && project.outputUrl
+      ? project.outputUrl
+      : project?.previewUrl || project?.outputUrl
+
+  // Hooks must run in the same order every render, so they sit above the
+  // early returns below (the project can arrive after the first render).
+  useEffect(() => {
+    setMediaReady(false)
+  }, [mediaUrl])
+
+  useEffect(() => {
+    if (!mediaUrl || processing || project?.status !== 'Completed') return
+    const link = document.createElement('link')
+    link.rel = 'preload'
+    link.as = 'video'
+    link.href = mediaUrl
+    document.head.appendChild(link)
+    return () => {
+      link.remove()
+    }
+  }, [mediaUrl, processing, project?.status])
+
   if (!project) {
     if (listLoading || !lookupDone) {
       return <ProjectDetailSkeleton />
@@ -488,26 +646,6 @@ export function ProjectDetailPage() {
   }
 
   const tone = statusTone(project.status)
-  const mediaUrl =
-    project.status === 'Completed' && project.outputUrl
-      ? project.outputUrl
-      : project.previewUrl || project.outputUrl
-
-  useEffect(() => {
-    setMediaReady(false)
-  }, [mediaUrl])
-
-  useEffect(() => {
-    if (!mediaUrl || processing || project.status !== 'Completed') return
-    const link = document.createElement('link')
-    link.rel = 'preload'
-    link.as = 'video'
-    link.href = mediaUrl
-    document.head.appendChild(link)
-    return () => {
-      link.remove()
-    }
-  }, [mediaUrl, processing, project.status])
 
   const onMediaReady = () => {
     setMediaReady(true)
@@ -533,6 +671,69 @@ export function ProjectDetailPage() {
       ? project.editPlan.notes
       : []
   const optionLines = optionsSummary(project.options ?? {})
+
+  const removedMistakes: RemovedMistake[] = project.analysis?.removedMistakes ?? []
+  const savedPutBack = (project.restoreMistakes ?? []).map(mistakeKey)
+  const putBack = putBackKeys ?? savedPutBack
+  const putBackChanged =
+    [...putBack].sort().join('|') !== [...savedPutBack].sort().join('|')
+
+  const savedManual: ManualState = project.manualEdits ?? { add: [], remove: [] }
+  const manual: ManualState = manualDraft ?? savedManual
+  const manualChanged = JSON.stringify(manual) !== JSON.stringify(savedManual)
+  const canEditCuts =
+    project.status === 'Completed' &&
+    (project.mode === 'talking-head' || project.mode === 'rapid-cut')
+
+  const addManualRange = (kind: keyof ManualState) => {
+    const start = Number(rangeStart)
+    const end = Number(rangeEnd)
+    const length = project.durationSeconds || 0
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end > length ||
+      end - start < 0.2
+    ) {
+      setError(
+        `Enter a start and end inside the clip (0–${length.toFixed(1)}s), at least 0.2s apart.`,
+      )
+      return
+    }
+    setError('')
+    setManualDraft({ ...manual, [kind]: [...manual[kind], { start, end }] })
+    setRangeStart('')
+    setRangeEnd('')
+  }
+
+  const removeManualRange = (kind: keyof ManualState, index: number) => {
+    setManualDraft({
+      ...manual,
+      [kind]: manual[kind].filter((_, i) => i !== index),
+    })
+  }
+
+  const onRerender = async () => {
+    setError('')
+    setRerendering(true)
+    try {
+      const restore = removedMistakes
+        .filter((m) => putBack.includes(mistakeKey(m)))
+        .map((m) => ({ start: m.start, end: m.end }))
+      await projectsApi.rerender(
+        project.id,
+        { restoreMistakes: restore, manualEdits: manual },
+        upsert,
+      )
+      setPutBackKeys(null)
+      setManualDraft(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not re-render.')
+    } finally {
+      setRerendering(false)
+    }
+  }
 
   const onSaveTitle = async () => {
     setError('')
@@ -699,9 +900,133 @@ export function ProjectDetailPage() {
               />
             </div>
           )}
+
         </div>
 
         <SideStack>
+          {canEditCuts && (
+            <MistakesCard>
+              <strong>Edit cuts</strong>
+              {removedMistakes.length > 0 && (
+                <div style={{ display: 'grid', gap: '0.5rem' }}>
+                  <SectionLabel>Removed mistakes</SectionLabel>
+                  <MistakeList>
+                    {removedMistakes.map((m) => {
+                      const key = mistakeKey(m)
+                      return (
+                        <MistakeRow key={key}>
+                          <input
+                            type="checkbox"
+                            aria-label="Put this stretch back"
+                            checked={putBack.includes(key)}
+                            onChange={(e) =>
+                              setPutBackKeys(
+                                e.target.checked
+                                  ? [...putBack, key]
+                                  : putBack.filter((k) => k !== key),
+                              )
+                            }
+                          />
+                          <TimePill
+                            role="button"
+                            title="Fill the time boxes with this stretch"
+                            onClick={() => {
+                              setRangeStart(m.start.toFixed(2))
+                              setRangeEnd(m.end.toFixed(2))
+                            }}
+                          >
+                            {m.start.toFixed(1)}s–{m.end.toFixed(1)}s
+                          </TimePill>
+                          <MistakeText>{m.text || '(no words)'}</MistakeText>
+                        </MistakeRow>
+                      )
+                    })}
+                  </MistakeList>
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gap: '0.5rem' }}>
+                <SectionLabel>Add or cut by time</SectionLabel>
+                <HelpText style={{ margin: 0, fontSize: '0.75rem' }}>
+                  Click a removed stretch to fill the times, or type your own.
+                  Clip length: {(project.durationSeconds || 0).toFixed(1)}s.
+                </HelpText>
+                <RangeRow>
+                  <Field>
+                    Start (s)
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      placeholder="e.g. 12.9"
+                      value={rangeStart}
+                      onChange={(e) => setRangeStart(e.target.value)}
+                    />
+                  </Field>
+                  <Field>
+                    End (s)
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      placeholder="e.g. 14.3"
+                      value={rangeEnd}
+                      onChange={(e) => setRangeEnd(e.target.value)}
+                    />
+                  </Field>
+                </RangeRow>
+                <ButtonRow>
+                  <Button
+                    $variant="secondary"
+                    onClick={() => addManualRange('add')}
+                  >
+                    Add back
+                  </Button>
+                  <Button
+                    $variant="secondary"
+                    onClick={() => addManualRange('remove')}
+                  >
+                    Cut out
+                  </Button>
+                </ButtonRow>
+              </div>
+
+              {(manual.add.length > 0 || manual.remove.length > 0) && (
+                <div style={{ display: 'grid', gap: '0.5rem' }}>
+                  <SectionLabel>Pending edits</SectionLabel>
+                  <ManualList>
+                    {(['add', 'remove'] as const).flatMap((kind) =>
+                      manual[kind].map((r, i) => (
+                        <ManualRow key={`${kind}-${r.start}-${r.end}-${i}`}>
+                          <ActionTag $add={kind === 'add'}>
+                            {kind === 'add' ? 'Add back' : 'Cut out'}
+                          </ActionTag>
+                          <span>
+                            {r.start.toFixed(1)}s–{r.end.toFixed(1)}s
+                          </span>
+                          <Button
+                            $variant="ghost"
+                            onClick={() => removeManualRange(kind, i)}
+                          >
+                            Remove
+                          </Button>
+                        </ManualRow>
+                      )),
+                    )}
+                  </ManualList>
+                </div>
+              )}
+
+              <Button
+                $variant="primary"
+                disabled={(!putBackChanged && !manualChanged) || rerendering}
+                onClick={onRerender}
+                style={{ width: '100%' }}
+              >
+                {rerendering ? 'Re-rendering…' : 'Re-render with changes'}
+              </Button>
+            </MistakesCard>
+          )}
           <Panel>
             <PanelHead>
               <PanelTitle>Project</PanelTitle>

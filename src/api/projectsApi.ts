@@ -366,6 +366,26 @@ export const projectsApi = {
     return pollProject(id, onUpdate)
   },
 
+  /** Re-render with the chosen mistake stretches put back and manual edits. */
+  async rerender(
+    id: string,
+    body: {
+      restoreMistakes: Array<{ start: number; end: number }>
+      manualEdits: {
+        add: Array<{ start: number; end: number }>
+        remove: Array<{ start: number; end: number }>
+      }
+    },
+    onUpdate: (project: VideoProject) => void,
+  ): Promise<VideoProject> {
+    const started = await apiFetch<ProcessResponse>(`/projects/${id}/rerender`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
+    onUpdate(started.project)
+    return pollProject(id, onUpdate)
+  },
+
   /**
    * Re-attach polling to a job that's already running server-side (e.g. the
    * page was refreshed or reopened mid-render). Does not re-trigger /process.

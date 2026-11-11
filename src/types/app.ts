@@ -102,6 +102,12 @@ export interface User {
   updatedAt?: string
 }
 
+export interface RemovedMistake {
+  start: number
+  end: number
+  text: string
+}
+
 export interface VideoProject {
   id: string
   userId: string
@@ -127,6 +133,15 @@ export interface VideoProject {
     notes?: string[]
     removedSeconds?: number
     outputDurationSeconds?: number
+    /** Stretches Remove mistakes cut out (source timeline) */
+    removedMistakes?: RemovedMistake[]
+  }
+  /** Mistake stretches put back on the last re-render */
+  restoreMistakes?: Array<{ start: number; end: number }>
+  /** Client's own add-back and cut-out stretches, in seconds */
+  manualEdits?: {
+    add: Array<{ start: number; end: number }>
+    remove: Array<{ start: number; end: number }>
   }
   editPlan?: {
     cuts?: Array<{ start: number; end: number }>
