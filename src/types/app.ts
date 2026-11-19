@@ -79,6 +79,8 @@ export interface ProjectOptions {
   audioNormalize: boolean
   /** Drop flubs / repeated takes (opt-in — can cut heavily) */
   removeMistakes: boolean
+  /** light = safe doubles; balanced = high-confidence; strong = aggressive */
+  removeMistakesStrength: 'light' | 'balanced' | 'strong'
   /** ClipAI local studio tools (no API keys) */
   cropPreset: CropPreset
   colorGrade: ColorGrade
@@ -106,6 +108,8 @@ export interface RemovedMistake {
   start: number
   end: number
   text: string
+  confidence?: 'high' | 'low'
+  kind?: string
 }
 
 export interface VideoProject {
@@ -135,6 +139,8 @@ export interface VideoProject {
     outputDurationSeconds?: number
     /** Stretches Remove mistakes cut out (source timeline) */
     removedMistakes?: RemovedMistake[]
+    /** Low-confidence candidates not auto-cut — optional in Edit cuts */
+    suggestedMistakes?: RemovedMistake[]
   }
   /** Mistake stretches put back on the last re-render */
   restoreMistakes?: Array<{ start: number; end: number }>
@@ -186,6 +192,7 @@ export const DEFAULT_PROJECT_OPTIONS: ProjectOptions = {
   keepAudio: true,
   audioNormalize: true,
   removeMistakes: false,
+  removeMistakesStrength: 'balanced',
   cropPreset: 'center',
   colorGrade: 'clean',
   fadeInOut: true,

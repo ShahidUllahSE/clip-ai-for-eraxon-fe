@@ -569,6 +569,8 @@ export function ProjectDetailPage() {
   const [mediaReady, setMediaReady] = useState(false)
   // null = use what the last render already has; set once the client ticks boxes
   const [putBackKeys, setPutBackKeys] = useState<string[] | null>(null)
+  // Suggested (not auto-cut) mistakes the client wants cut on re-render
+  const [cutSuggestKeys, setCutSuggestKeys] = useState<string[]>([])
   // Manual add-back / cut-out ranges; null = use what the last render has
   const [manualDraft, setManualDraft] = useState<ManualState | null>(null)
   const [rangeStart, setRangeStart] = useState('')
@@ -673,10 +675,13 @@ export function ProjectDetailPage() {
   const optionLines = optionsSummary(project.options ?? {})
 
   const removedMistakes: RemovedMistake[] = project.analysis?.removedMistakes ?? []
+  const suggestedMistakes: RemovedMistake[] =
+    project.analysis?.suggestedMistakes ?? []
   const savedPutBack = (project.restoreMistakes ?? []).map(mistakeKey)
   const putBack = putBackKeys ?? savedPutBack
   const putBackChanged =
     [...putBack].sort().join('|') !== [...savedPutBack].sort().join('|')
+  const suggestChanged = cutSuggestKeys.length > 0
 
   const savedManual: ManualState = project.manualEdits ?? { add: [], remove: [] }
   const manual: ManualState = manualDraft ?? savedManual
@@ -721,12 +726,20 @@ export function ProjectDetailPage() {
       const restore = removedMistakes
         .filter((m) => putBack.includes(mistakeKey(m)))
         .map((m) => ({ start: m.start, end: m.end }))
+      const extraRemove = suggestedMistakes
+        .filter((m) => cutSuggestKeys.includes(mistakeKey(m)))
+        .map((m) => ({ start: m.start, end: m.end }))
+      const mergedManual: ManualState = {
+        add: manual.add,
+        remove: [...manual.remove, ...extraRemove],
+      }
       await projectsApi.rerender(
         project.id,
-        { restoreMistakes: restore, manualEdits: manual },
+        { restoreMistakes: restore, manualEdits: mergedManual },
         upsert,
       )
       setPutBackKeys(null)
+      setCutSuggestKeys([])
       setManualDraft(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not re-render.')
@@ -910,6 +923,9 @@ export function ProjectDetailPage() {
               {removedMistakes.length > 0 && (
                 <div style={{ display: 'grid', gap: '0.5rem' }}>
                   <SectionLabel>Removed mistakes</SectionLabel>
+                  <HelpText style={{ margin: 0, fontSize: '0.75rem' }}>
+                    Check a stretch to put it back on re-render.
+                  </HelpText>
                   <MistakeList>
                     {removedMistakes.map((m) => {
                       const key = mistakeKey(m)
@@ -924,6 +940,48 @@ export function ProjectDetailPage() {
                                 e.target.checked
                                   ? [...putBack, key]
                                   : putBack.filter((k) => k !== key),
+                              )
+                            }
+                          />
+                          <TimePill
+                            role="button"
+                            title="Fill the time boxes with this stretch"
+                            onClick={() => {
+                              setRangeStart(m.start.toFixed(2))
+                              setRangeEnd(m.end.toFixed(2))
+                            }}
+                          >
+                            {m.start.toFixed(1)}s–{m.end.toFixed(1)}s
+                          </TimePill>
+                          <MistakeText>{m.text || '(no words)'}</MistakeText>
+                        </MistakeRow>
+                      )
+                    })}
+                  </MistakeList>
+                </div>
+              )}
+
+              {suggestedMistakes.length > 0 && (
+                <div style={{ display: 'grid', gap: '0.5rem' }}>
+                  <SectionLabel>Suggested cuts</SectionLabel>
+                  <HelpText style={{ margin: 0, fontSize: '0.75rem' }}>
+                    Possible mistakes left in on purpose. Check to cut them out
+                    on re-render.
+                  </HelpText>
+                  <MistakeList>
+                    {suggestedMistakes.map((m) => {
+                      const key = mistakeKey(m)
+                      return (
+                        <MistakeRow key={`suggest-${key}`}>
+                          <input
+                            type="checkbox"
+                            aria-label="Cut this suggested stretch"
+                            checked={cutSuggestKeys.includes(key)}
+                            onChange={(e) =>
+                              setCutSuggestKeys(
+                                e.target.checked
+                                  ? [...cutSuggestKeys, key]
+                                  : cutSuggestKeys.filter((k) => k !== key),
                               )
                             }
                           />
@@ -1019,7 +1077,10 @@ export function ProjectDetailPage() {
 
               <Button
                 $variant="primary"
-                disabled={(!putBackChanged && !manualChanged) || rerendering}
+                disabled={
+                  (!putBackChanged && !manualChanged && !suggestChanged) ||
+                  rerendering
+                }
                 onClick={onRerender}
                 style={{ width: '100%' }}
               >

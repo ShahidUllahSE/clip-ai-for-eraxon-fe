@@ -1823,10 +1823,35 @@ export function NewProjectPage() {
               )}
             </ToggleGrid>
             {settings.featureFlags.retakeRemoval && options.removeMistakes && (
-              <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>
-                Drops flubs and repeated takes (keeps the later take). Leave off
-                if you want the full speech preserved.
-              </HelpText>
+              <>
+                <FieldGrid style={{ marginTop: "0.55rem" }}>
+                  <Field>
+                    Aggressiveness
+                    <Select
+                      value={options.removeMistakesStrength ?? "balanced"}
+                      onChange={(e) =>
+                        patchOptions(
+                          "removeMistakesStrength",
+                          e.target.value as ProjectOptions["removeMistakesStrength"],
+                        )
+                      }
+                    >
+                      <option value="light">Light — clear doubles only</option>
+                      <option value="balanced">
+                        Balanced — high-confidence cuts
+                      </option>
+                      <option value="strong">
+                        Strong — also successive phrases
+                      </option>
+                    </Select>
+                  </Field>
+                </FieldGrid>
+                <HelpText style={{ margin: "0.35rem 0 0", fontSize: "0.75rem" }}>
+                  Drops flubs and repeated takes (keeps the later take). Light
+                  is safest; Strong cuts more and may need Edit cuts cleanup.
+                  Uncertain matches stay as suggestions you can cut later.
+                </HelpText>
+              </>
             )}
 
             <SectionLabel>Studio tools</SectionLabel>

@@ -129,6 +129,9 @@ export function optionsSummary(options: Partial<ProjectOptions> = {}): string[] 
     options.audioNormalize !== false
       ? 'Audio normalize on'
       : 'Audio normalize off',
+    options.removeMistakes
+      ? `Remove mistakes: ${options.removeMistakesStrength ?? 'balanced'}`
+      : 'Remove mistakes off',
     `Crop: ${options.cropPreset ?? 'none'}`,
     `Grade: ${options.colorGrade ?? 'none'}`,
     options.fadeInOut !== false ? 'Fade in/out on' : 'Fade in/out off',
