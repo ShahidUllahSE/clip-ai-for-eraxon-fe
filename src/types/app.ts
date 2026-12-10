@@ -155,6 +155,34 @@ export interface VideoProject {
   }
 }
 
+/** Subtitles extracted automatically from an uploaded video. */
+export type SubtitleStatus =
+  | 'none'
+  | 'queued'
+  | 'processing'
+  | 'ready'
+  | 'empty'
+  | 'skipped'
+  | 'failed'
+
+export type SubtitleFormat = 'srt' | 'vtt' | 'txt'
+
+export interface SubtitleCue {
+  start: number
+  end: number
+  text: string
+}
+
+export interface ProjectSubtitles {
+  status: SubtitleStatus
+  cues: SubtitleCue[]
+  cueCount: number
+  transcript: string
+  provider: string
+  error?: string
+  finishedAt?: string
+}
+
 export interface CreateProjectInput {
   file: File
   secondaryFile?: File

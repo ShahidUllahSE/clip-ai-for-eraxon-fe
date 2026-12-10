@@ -105,13 +105,13 @@ const ChipBtn = styled.button<{ $primary?: boolean; $danger?: boolean }>`
   border: 1px solid
     ${({ theme, $primary, $danger }) =>
       $danger
-        ? 'rgba(220, 38, 38, 0.35)'
+        ? 'rgba(255, 122, 61, 0.35)'
         : $primary
           ? theme.colors.primary
           : theme.colors.border};
   background: ${({ theme, $primary, $danger }) =>
     $danger
-      ? 'rgba(220, 38, 38, 0.06)'
+      ? 'rgba(255, 122, 61, 0.06)'
       : $primary
         ? theme.colors.primary
         : theme.colors.surface};
@@ -173,7 +173,7 @@ const Pill = styled.span<{ $tone?: 'ok' | 'warn' | 'muted' }>`
     $tone === 'ok'
       ? theme.colors.primarySoft
       : $tone === 'warn'
-        ? 'rgba(220, 38, 38, 0.1)'
+        ? 'rgba(255, 122, 61, 0.1)'
         : theme.colors.elevated};
   color: ${({ theme, $tone }) =>
     $tone === 'ok'

@@ -26,7 +26,7 @@ const Overlay = styled.div`
   display: grid;
   place-items: center;
   padding: ${({ theme }) => theme.space.lg};
-  background: rgba(30, 27, 75, 0.52);
+  background: rgba(16, 32, 43, 0.52);
   backdrop-filter: blur(8px);
   animation: ${fadeIn} 0.18s ease both;
 `
@@ -38,7 +38,7 @@ const Dialog = styled.div`
   border-radius: ${({ theme }) => theme.radii.xl};
   border: 1px solid ${({ theme }) => theme.colors.border};
   background: ${({ theme }) => theme.colors.surface};
-  box-shadow: 0 24px 60px rgba(30, 27, 75, 0.18);
+  box-shadow: 0 24px 60px rgba(16, 32, 43, 0.18);
   animation: ${riseIn} 0.26s ${({ theme }) => theme.transitions.slow} both;
 `
 
@@ -50,7 +50,7 @@ const IconWrap = styled.div<{ $danger?: boolean }>`
   margin-bottom: 1rem;
   border-radius: 1rem;
   background: ${({ $danger }) =>
-    $danger ? 'rgba(220, 38, 38, 0.1)' : '#f5f3ff'};
+    $danger ? 'rgba(255, 122, 61, 0.1)' : '#e0f2f1'};
   color: ${({ theme, $danger }) =>
     $danger ? theme.colors.error : theme.colors.primary};
 `

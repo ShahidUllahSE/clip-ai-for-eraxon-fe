@@ -171,9 +171,9 @@ const Pill = styled.span<{ $tone?: 'ok' | 'warn' | 'muted' | 'live' }>`
     $tone === 'ok'
       ? theme.colors.primarySoft
       : $tone === 'warn'
-        ? 'rgba(220, 38, 38, 0.1)'
+        ? 'rgba(255, 122, 61, 0.1)'
         : $tone === 'live'
-          ? 'rgba(234, 179, 8, 0.16)'
+          ? 'rgba(245, 165, 36, 0.16)'
           : theme.colors.elevated};
   color: ${({ theme, $tone }) =>
     $tone === 'ok'

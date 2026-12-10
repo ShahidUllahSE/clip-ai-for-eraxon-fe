@@ -9,12 +9,12 @@ import {
   useState,
 } from 'react'
 import styled, { keyframes } from 'styled-components'
+import { AlertTriangle, CheckCircle2, LayoutGrid, Loader, Plus } from 'lucide-react'
 import { projectsApi } from '@/api'
 import { Button, ErrorText, Skeleton } from '@/components/ui'
 import { useAuth } from '@/context/AuthContext'
 import { useProjects } from '@/context/ProjectsContext'
 import { APP_NAME, PLANS, ROUTES } from '@/constants'
-import { PLAN_EDIT_QUOTA } from '@/types/app'
 import type { VideoProject } from '@/types/app'
 import {
   formatDuration,
@@ -37,142 +37,40 @@ const Page = styled.div`
   animation: ${fadeUp} 0.45s ease both;
 `
 
-const Hero = styled.section`
-  position: relative;
-  overflow: hidden;
+const Hero = styled.header`
   display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-  padding: 1.25rem 1.35rem;
-  margin-bottom: 1.15rem;
-  border-radius: 1.1rem;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(124, 58, 237, 0.5), transparent 42%),
-    radial-gradient(circle at 0% 100%, rgba(167, 139, 250, 0.22), transparent 40%),
-    linear-gradient(145deg, #1e1b4b, #15132f 60%, #12101f);
-  color: ${({ theme }) => theme.colors.white};
-  border: 1px solid rgba(196, 181, 253, 0.18);
-  box-shadow: 0 16px 40px rgba(30, 27, 75, 0.18);
-
-  @media (min-width: ${({ theme }) => theme.breakpoints.md}) {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1.35rem 1.5rem;
-  }
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 26px;
 `
 
 const HeroCopy = styled.div`
-  max-width: 32rem;
-  position: relative;
-  z-index: 1;
-`
-
-const Eyebrow = styled.p`
-  font-family: ${({ theme }) => theme.fonts.mono};
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.primaryMuted};
-  margin-bottom: ${({ theme }) => theme.space.sm};
+  max-width: 40rem;
 `
 
 const Title = styled.h1`
-  font-size: clamp(1.45rem, 2.8vw, 1.95rem);
+  font-size: clamp(28px, 3.4vw, 40px);
+  font-weight: 800;
   letter-spacing: -0.035em;
-  line-height: 1.15;
-  color: ${({ theme }) => theme.colors.white};
-  margin-bottom: 0.4rem;
 `
 
 const Lead = styled.p`
-  color: ${({ theme }) => theme.colors.textOnDarkMuted};
-  line-height: 1.5;
-  font-size: 0.9rem;
-  margin-bottom: 0.85rem;
+  color: ${({ theme }) => theme.colors.inkSoft};
+  margin-top: 6px;
 `
 
 const HeroActions = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space.sm};
-`
-
-const LightButton = styled(Button)`
-  background: ${({ theme }) => theme.colors.white};
-  color: ${({ theme }) => theme.colors.navy};
-  border-color: ${({ theme }) => theme.colors.white};
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.elevated};
-    border-color: ${({ theme }) => theme.colors.elevated};
-  }
-`
-
-const GhostButton = styled(Button)`
-  background: rgba(255, 255, 255, 0.08);
-  color: ${({ theme }) => theme.colors.white};
-  border-color: rgba(255, 255, 255, 0.35);
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.55);
-  }
-`
-
-const HeroPanel = styled.div`
-  position: relative;
-  z-index: 1;
-  min-width: min(100%, 14.5rem);
-  padding: 1rem 1.1rem;
-  border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-`
-
-const PanelLabel = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  color: ${({ theme }) => theme.colors.textOnDarkMuted};
-  margin-bottom: ${({ theme }) => theme.space.xs};
-`
-
-const PanelValue = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes['2xl']};
-  font-weight: ${({ theme }) => theme.fontWeights.extrabold};
-  letter-spacing: -0.03em;
-  color: ${({ theme }) => theme.colors.white};
-  margin-bottom: ${({ theme }) => theme.space.md};
-`
-
-const CreditBar = styled.div`
-  height: 0.4rem;
-  border-radius: ${({ theme }) => theme.radii.full};
-  background: rgba(255, 255, 255, 0.15);
-  overflow: hidden;
-  margin-bottom: ${({ theme }) => theme.space.sm};
-`
-
-const CreditFill = styled.div<{ $pct: number }>`
-  height: 100%;
-  width: ${({ $pct }) => `${Math.min(100, Math.max(0, $pct))}%`};
-  border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    ${({ theme }) => theme.colors.primaryMuted},
-    ${({ theme }) => theme.colors.primary}
-  );
-`
-
-const PanelMeta = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textOnDarkMuted};
+  gap: 10px;
 `
 
 const Stats = styled.div`
   display: grid;
-  gap: 0.65rem;
-  margin-bottom: 1.25rem;
+  gap: 14px;
+  margin-bottom: 26px;
 
   @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
     grid-template-columns: repeat(2, 1fr);
@@ -184,53 +82,63 @@ const Stats = styled.div`
 `
 
 const Stat = styled.article<{ $accent?: boolean }>`
-  padding: 0.9rem 1rem;
-  border-radius: 0.9rem;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme, $accent }) =>
-    $accent
-      ? `linear-gradient(145deg, ${theme.colors.primarySoft}, ${theme.colors.surface})`
-      : theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
+  padding: 20px;
+  border-radius: ${({ theme }) => theme.radii.lg};
+  border: 1px solid ${({ $accent }) => ($accent ? 'transparent' : '#dce7e8')};
+  background: ${({ theme, $accent }) => ($accent ? theme.gradients.primary : theme.colors.white)};
+  color: ${({ $accent }) => ($accent ? '#fff' : 'inherit')};
+  box-shadow: ${({ $accent }) => ($accent ? '0 14px 30px -14px rgba(15, 139, 141, 0.7)' : 'none')};
 `
 
 const StatTop = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.55rem;
+  margin-bottom: 10px;
 `
 
 const StatLabel = styled.p`
-  font-size: 0.78rem;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-weight: ${({ theme }) => theme.fontWeights.medium};
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.8;
 `
 
-const StatIcon = styled.span`
+const StatIcon = styled.span<{ $tone?: 'teal' | 'cut' | 'kept' | 'light' }>`
   display: grid;
   place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 0.5rem;
-  background: ${({ theme }) => theme.colors.primarySoft};
-  color: ${({ theme }) => theme.colors.primary};
-  font-size: 0.7rem;
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
-  font-family: ${({ theme }) => theme.fonts.mono};
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: ${({ theme, $tone }) =>
+    $tone === 'cut'
+      ? theme.colors.accentSoft
+      : $tone === 'kept'
+        ? theme.colors.successSoft
+        : $tone === 'light'
+          ? 'rgba(255, 255, 255, 0.18)'
+          : theme.colors.primarySoft};
+  color: ${({ theme, $tone }) =>
+    $tone === 'cut'
+      ? theme.colors.accentText
+      : $tone === 'kept'
+        ? theme.colors.successText
+        : $tone === 'light'
+          ? '#fff'
+          : theme.colors.primaryDeep};
 `
 
 const StatValue = styled.p`
-  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
-  font-weight: ${({ theme }) => theme.fontWeights.extrabold};
-  letter-spacing: -0.04em;
-  line-height: 1;
-  margin-bottom: 0.25rem;
+  font-family: ${({ theme }) => theme.fonts.heading};
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 `
 
 const StatHint = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: 14px;
+  margin-top: 4px;
+  opacity: 0.75;
 `
 
 const SectionHead = styled.div`
@@ -324,10 +232,10 @@ const Thumb = styled.div<{ $mode: string }>`
   aspect-ratio: 16 / 10;
   background: ${({ $mode }) => {
     if ($mode === 'talking-head')
-      return `linear-gradient(135deg, #1e1b4b 0%, #5b21b6 55%, #7c3aed 100%)`
+      return `linear-gradient(135deg, #10202b 0%, #0a6466 55%, #0f8b8d 100%)`
     if ($mode === 'rapid-cut')
-      return `linear-gradient(135deg, #312e81 0%, #7c3aed 50%, #a78bfa 100%)`
-    return `linear-gradient(135deg, #1e1b4b 0%, #4c1d95 45%, #c4b5fd 100%)`
+      return `linear-gradient(135deg, #132835 0%, #0f8b8d 50%, #5fd4cf 100%)`
+    return `linear-gradient(135deg, #10202b 0%, #0a6466 45%, #9fd6d4 100%)`
   }};
   overflow: hidden;
 
@@ -346,7 +254,7 @@ const ThumbOverlay = styled.div`
   background: linear-gradient(
     180deg,
     transparent 40%,
-    rgba(30, 27, 75, 0.55) 100%
+    rgba(16, 32, 43, 0.55) 100%
   );
   pointer-events: none;
 `
@@ -374,7 +282,7 @@ const ThumbProcessing = styled.div`
     margin-bottom: 0.45rem;
     border-radius: 50%;
     border: 2px solid rgba(248, 250, 252, 0.25);
-    border-top-color: #c4b5fd;
+    border-top-color: #9fd6d4;
     animation: thumbSpin 0.85s linear infinite;
   }
 
@@ -392,7 +300,7 @@ const ThumbBadge = styled.span`
   z-index: 1;
   padding: 0.3rem 0.6rem;
   border-radius: ${({ theme }) => theme.radii.md};
-  background: rgba(30, 27, 75, 0.72);
+  background: rgba(16, 32, 43, 0.72);
   color: ${({ theme }) => theme.colors.white};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   font-weight: ${({ theme }) => theme.fontWeights.semibold};
@@ -448,8 +356,8 @@ const Badge = styled.span<{ $tone: 'neutral' | 'active' | 'ok' | 'bad' }>`
   font-size: 0.7rem;
   font-weight: ${({ theme }) => theme.fontWeights.semibold};
   background: ${({ theme, $tone }) => {
-    if ($tone === 'ok') return 'rgba(22, 163, 74, 0.12)'
-    if ($tone === 'bad') return 'rgba(220, 38, 38, 0.1)'
+    if ($tone === 'ok') return 'rgba(46, 158, 91, 0.12)'
+    if ($tone === 'bad') return 'rgba(255, 122, 61, 0.1)'
     if ($tone === 'active') return theme.colors.primarySoft
     return theme.colors.elevated
   }};
@@ -776,14 +684,7 @@ export function DashboardPage() {
   }, [projects, processingIds, resume])
   const plan = PLANS.find((p) => p.id === user?.planId)
   const planName = plan?.name ?? '—'
-  const quota = user ? PLAN_EDIT_QUOTA[user.planId] : 50
   const remaining = user?.remainingEdits ?? 0
-  const creditPct =
-    user?.planId === 'unlimited'
-      ? 100
-      : quota > 0
-        ? (remaining / quota) * 100
-        : 0
 
   const processing = projects.filter((p) => isProcessing(p.status)).length
   const readyProjects = useMemo(
@@ -881,50 +782,30 @@ export function DashboardPage() {
     <Page>
       <Hero>
         <HeroCopy>
-          <Eyebrow>{APP_NAME} studio</Eyebrow>
-          <Title>
-            {greeting()}
-            {firstName ? `, ${firstName}` : ''}
-          </Title>
+          <Title>My videos</Title>
           <Lead>
-            Upload raw footage, pick a mode, and let AI deliver social-ready
-            cuts. Your plan, credits, and projects live here.
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}. Your edits, newest first.
           </Lead>
-          <HeroActions>
-            <LightButton
-              as={Link}
-              to={
-                user?.billingStatus === 'active'
-                  ? ROUTES.newProject
-                  : ROUTES.subscription
-              }
-            >
-              {user?.billingStatus === 'active' ? 'Upload video' : 'Choose a plan'}
-            </LightButton>
-            <GhostButton as={Link} to={ROUTES.subscription} $variant="secondary">
-              Manage plan
-            </GhostButton>
-          </HeroActions>
         </HeroCopy>
-        <HeroPanel>
-          <PanelLabel>Current plan</PanelLabel>
-          <PanelValue>{planName}</PanelValue>
-          <PanelLabel>Edit credits left</PanelLabel>
-          <CreditBar>
-            <CreditFill $pct={creditPct} />
-          </CreditBar>
-          <PanelMeta>
-            {user?.billingStatus !== 'active'
-              ? 'Confirm a plan to unlock renders · no payment needed'
-              : user?.planId === 'unlimited'
-              ? 'Unlimited under fair use'
-              : `${remaining} of ${quota} this cycle`}
-            {' · '}
-            <span style={{ textTransform: 'capitalize' }}>
-              {user?.billingStatus ?? 'active'}
-            </span>
-          </PanelMeta>
-        </HeroPanel>
+        <HeroActions>
+          <Button as={Link} to={ROUTES.subscription} $variant="secondary">
+            {planName} plan · {user?.planId === 'unlimited' ? 'Unlimited' : `${remaining} left`}
+          </Button>
+          <Button
+            as={Link}
+            $size="lg"
+            to={user?.billingStatus === 'active' ? ROUTES.newProject : ROUTES.subscription}
+          >
+            {user?.billingStatus === 'active' ? (
+              <>
+                <Plus size={18} /> New edit
+              </>
+            ) : (
+              'Choose a plan'
+            )}
+          </Button>
+        </HeroActions>
       </Hero>
 
       {loading ? (
@@ -934,7 +815,7 @@ export function DashboardPage() {
           <Stat $accent>
             <StatTop>
               <StatLabel>Projects</StatLabel>
-              <StatIcon>ALL</StatIcon>
+              <StatIcon $tone="light"><LayoutGrid size={16} /></StatIcon>
             </StatTop>
             <StatValue>{projects.length}</StatValue>
             <StatHint>In your library</StatHint>
@@ -942,7 +823,7 @@ export function DashboardPage() {
           <Stat>
             <StatTop>
               <StatLabel>In progress</StatLabel>
-              <StatIcon>…</StatIcon>
+              <StatIcon><Loader size={16} /></StatIcon>
             </StatTop>
             <StatValue>{processing}</StatValue>
             <StatHint>Jobs in the pipeline</StatHint>
@@ -950,7 +831,7 @@ export function DashboardPage() {
           <Stat>
             <StatTop>
               <StatLabel>Ready</StatLabel>
-              <StatIcon>OK</StatIcon>
+              <StatIcon $tone="kept"><CheckCircle2 size={16} /></StatIcon>
             </StatTop>
             <StatValue>{completed}</StatValue>
             <StatHint>Preview & download</StatHint>
@@ -958,7 +839,7 @@ export function DashboardPage() {
           <Stat>
             <StatTop>
               <StatLabel>Failed</StatLabel>
-              <StatIcon>!</StatIcon>
+              <StatIcon $tone="cut"><AlertTriangle size={16} /></StatIcon>
             </StatTop>
             <StatValue>{failed}</StatValue>
             <StatHint>Retry without losing a credit</StatHint>

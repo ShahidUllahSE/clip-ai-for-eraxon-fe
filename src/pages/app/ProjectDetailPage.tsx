@@ -229,8 +229,8 @@ const Badge = styled.span<{ $tone: 'neutral' | 'active' | 'ok' | 'bad' }>`
   letter-spacing: 0.02em;
   text-transform: uppercase;
   background: ${({ theme, $tone }) => {
-    if ($tone === 'ok') return 'rgba(22, 163, 74, 0.12)'
-    if ($tone === 'bad') return 'rgba(220, 38, 38, 0.1)'
+    if ($tone === 'ok') return 'rgba(46, 158, 91, 0.12)'
+    if ($tone === 'bad') return 'rgba(255, 122, 61, 0.1)'
     if ($tone === 'active') return theme.colors.primarySoft
     return theme.colors.elevated
   }};
@@ -339,7 +339,7 @@ const PreviewStage = styled.div`
   place-items: center;
   padding: 0.75rem;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 40%, rgba(124, 58, 237, 0.12), transparent 65%),
+    radial-gradient(ellipse 70% 55% at 50% 40%, rgba(15, 139, 141, 0.12), transparent 65%),
     #0f0f14;
 `
 

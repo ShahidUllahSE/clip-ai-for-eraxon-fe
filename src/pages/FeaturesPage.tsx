@@ -71,10 +71,10 @@ const WORKFLOW_IMAGES = [
 ] as const
 
 const Page = styled.div`
-  padding: 5.75rem 0 ${({ theme }) => theme.space['4xl']};
+  padding: 3.5rem 0 ${({ theme }) => theme.space['4xl']};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
-    padding-top: 7rem;
+    padding-top: 4.5rem;
   }
   background:
     radial-gradient(

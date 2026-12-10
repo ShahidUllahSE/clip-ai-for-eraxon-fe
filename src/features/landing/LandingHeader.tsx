@@ -1,151 +1,86 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom'
 import { useEffect, useId, useState } from 'react'
 import styled from 'styled-components'
-import { Button, Container } from '@/components/ui'
+import { Button, Container, Logo } from '@/components/ui'
 import { useAuth } from '@/context/AuthContext'
 import { useAuthModal } from '@/features/auth'
-import { APP_NAME, NAV_LINKS, ROUTES } from '@/constants'
+import { NAV_LINKS, ROUTES } from '@/constants'
 
-const HeaderRoot = styled.header<{ $solid: boolean }>`
-  position: fixed;
+const HeaderRoot = styled.header`
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
   z-index: 50;
-  padding: 0.65rem 0;
-  transition:
-    background-color ${({ theme }) => theme.transitions.normal},
-    border-color ${({ theme }) => theme.transitions.normal},
-    color ${({ theme }) => theme.transitions.normal},
-    box-shadow ${({ theme }) => theme.transitions.normal};
-
-  ${({ $solid, theme }) =>
-    $solid
-      ? `
-    background: color-mix(in srgb, ${theme.colors.white} 94%, transparent);
-    backdrop-filter: blur(14px);
-    border-bottom: 1px solid ${theme.colors.border};
-    box-shadow: 0 8px 24px rgba(30, 27, 75, 0.06);
-    color: ${theme.colors.ink};
-  `
-      : `
-    background: transparent;
-    border-bottom: 1px solid transparent;
-    color: ${theme.colors.white};
-  `}
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(243, 247, 247, 0.82);
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 `
 
 const Inner = styled(Container)`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  gap: 28px;
+  height: 68px;
 `
 
 const Brand = styled(Link)`
   flex-shrink: 0;
-  font-size: 1.2rem;
-  font-weight: ${({ theme }) => theme.fontWeights.extrabold};
-  letter-spacing: -0.04em;
-  color: inherit;
 `
 
 const Nav = styled.nav`
   display: none;
   align-items: center;
-  gap: 0.15rem;
-  min-width: 0;
+  gap: 24px;
+  margin-right: auto;
+  font-size: 15px;
+  font-weight: 500;
+  color: ${({ theme }) => theme.colors.inkSoft};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
     display: flex;
   }
-
-  @media (min-width: ${({ theme }) => theme.breakpoints.xl}) {
-    gap: 0.35rem;
-  }
 `
 
-const NavLink = styled(Link)<{ $solid: boolean }>`
-  flex-shrink: 0;
-  padding: 0.35rem 0.55rem;
-  border-radius: 0.45rem;
-  font-size: 0.8125rem;
-  font-weight: ${({ theme }) => theme.fontWeights.medium};
-  color: ${({ $solid, theme }) =>
-    $solid ? theme.colors.textMuted : 'rgba(255, 255, 255, 0.82)'};
+const NavLink = styled(RouterNavLink)`
   white-space: nowrap;
+  transition: color 0.15s;
 
-  @media (min-width: ${({ theme }) => theme.breakpoints.xl}) {
-    padding: 0.35rem 0.65rem;
-    font-size: ${({ theme }) => theme.fontSizes.sm};
-  }
-
-  &:hover {
-    color: ${({ $solid, theme }) =>
-      $solid ? theme.colors.primary : theme.colors.white};
+  &:hover,
+  &.active {
+    color: ${({ theme }) => theme.colors.primary};
   }
 `
 
 const Actions = styled.div`
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 10px;
+  margin-left: auto;
   flex-shrink: 0;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
+    margin-left: 0;
+  }
 `
 
-const TextAction = styled.button`
+const HideOnPhone = styled.span`
   display: none;
-  align-items: center;
-  font-size: 0.8125rem;
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  color: inherit;
-  padding: 0.4rem 0.55rem;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-family: inherit;
-  line-height: 1;
 
   @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
     display: inline-flex;
   }
-
-  &:hover {
-    opacity: 0.85;
-  }
 `
 
-const TextLink = styled(Link)`
-  display: none;
-  align-items: center;
-  font-size: 0.8125rem;
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  color: inherit;
-  padding: 0.4rem 0.55rem;
-  line-height: 1;
-
-  @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
-    display: inline-flex;
-  }
-
-  &:hover {
-    opacity: 0.85;
-  }
-`
-
-const MenuToggle = styled.button<{ $solid: boolean; $open: boolean }>`
+const MenuToggle = styled.button<{ $open: boolean }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.55rem;
-  border: 1px solid
-    ${({ $solid }) =>
-      $solid ? 'rgba(30, 27, 75, 0.12)' : 'rgba(255, 255, 255, 0.28)'};
-  background: ${({ $solid }) =>
-    $solid ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 255, 255, 0.08)'};
-  color: inherit;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.white};
+  color: ${({ theme }) => theme.colors.ink};
   cursor: pointer;
   padding: 0;
 
@@ -160,7 +95,10 @@ const MenuToggle = styled.button<{ $solid: boolean; $open: boolean }>`
     border-radius: 1px;
     background: currentColor;
     position: relative;
-    transition: transform 160ms ease, opacity 160ms ease;
+    transition:
+      transform 160ms ease,
+      opacity 160ms ease;
+    ${({ $open }) => ($open ? 'background: transparent;' : '')}
 
     &::before,
     &::after {
@@ -168,61 +106,30 @@ const MenuToggle = styled.button<{ $solid: boolean; $open: boolean }>`
       position: absolute;
       left: 0;
       width: 100%;
-      height: 100%;
-      border-radius: inherit;
-      background: inherit;
+      height: 1.5px;
+      border-radius: 1px;
+      background: ${({ theme }) => theme.colors.ink};
       transition: transform 160ms ease;
     }
 
     &::before {
       top: -5px;
+      ${({ $open }) => ($open ? 'transform: translateY(5px) rotate(45deg);' : '')}
     }
 
     &::after {
       top: 5px;
+      ${({ $open }) => ($open ? 'transform: translateY(-5px) rotate(-45deg);' : '')}
     }
   }
-
-  ${({ $open }) =>
-    $open &&
-    `
-    span {
-      background: transparent;
-
-      &::before {
-        top: 0;
-        transform: rotate(45deg);
-        background: currentColor;
-      }
-
-      &::after {
-        top: 0;
-        transform: rotate(-45deg);
-        background: currentColor;
-      }
-    }
-  `}
 `
 
-const MobilePanel = styled.div<{ $solid: boolean; $open: boolean }>`
+const MobilePanel = styled.div<{ $open: boolean }>`
   display: ${({ $open }) => ($open ? 'grid' : 'none')};
-  gap: 0.15rem;
-  padding: 0.65rem ${({ theme }) => theme.space.md} 0.85rem;
-
-  @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
-    padding-left: ${({ theme }) => theme.space.lg};
-    padding-right: ${({ theme }) => theme.space.lg};
-  }
-  border-top: 1px solid
-    ${({ $solid, theme }) =>
-      $solid ? theme.colors.border : 'rgba(255, 255, 255, 0.12)'};
-  background: ${({ $solid, theme }) =>
-    $solid
-      ? `color-mix(in srgb, ${theme.colors.white} 96%, transparent)`
-      : 'rgba(30, 27, 75, 0.94)'};
-  backdrop-filter: blur(14px);
-  color: ${({ $solid, theme }) =>
-    $solid ? theme.colors.ink : theme.colors.white};
+  gap: 4px;
+  padding: 10px 16px 18px;
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.background};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.lg}) {
     display: none;
@@ -230,45 +137,33 @@ const MobilePanel = styled.div<{ $solid: boolean; $open: boolean }>`
 `
 
 const MobileLink = styled(Link)`
-  padding: 0.7rem 0.75rem;
-  border-radius: 0.55rem;
-  font-size: 0.9rem;
+  padding: 10px 12px;
+  border-radius: 12px;
   font-weight: 600;
-  color: inherit;
+  color: ${({ theme }) => theme.colors.inkSoft};
 
   &:hover {
-    background: rgba(124, 58, 237, 0.1);
+    background: ${({ theme }) => theme.colors.primarySoft};
+    color: ${({ theme }) => theme.colors.primaryDeep};
   }
 `
 
 const MobileActions = styled.div`
-  display: grid;
-  gap: 0.45rem;
-  margin-top: 0.45rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid rgba(124, 58, 237, 0.15);
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+
+  > * {
+    flex: 1;
+  }
 `
 
 export function LandingHeader() {
   const { pathname } = useLocation()
   const { openAuth } = useAuthModal()
   const { user, logout } = useAuth()
-  const isHome = pathname === ROUTES.home
-  const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
-  const solid = !isHome || scrolled || menuOpen
-
-  useEffect(() => {
-    if (!isHome) {
-      setScrolled(true)
-      return
-    }
-    const onScroll = () => setScrolled(window.scrollY > 24)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [isHome])
 
   useEffect(() => {
     setMenuOpen(false)
@@ -284,12 +179,14 @@ export function LandingHeader() {
   }, [menuOpen])
 
   return (
-    <HeaderRoot $solid={solid}>
+    <HeaderRoot>
       <Inner>
-        <Brand to={ROUTES.home}>{APP_NAME}</Brand>
+        <Brand to={ROUTES.home} aria-label="Home">
+          <Logo />
+        </Brand>
         <Nav aria-label="Primary">
           {NAV_LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} $solid={solid}>
+            <NavLink key={link.to} to={link.to}>
               {link.label}
             </NavLink>
           ))}
@@ -297,31 +194,39 @@ export function LandingHeader() {
         <Actions>
           {user ? (
             <>
-              <TextLink to={ROUTES.dashboard}>Dashboard</TextLink>
+              <HideOnPhone>
+                <Button as={Link} to={ROUTES.dashboard} $variant="secondary" $size="sm">
+                  Dashboard
+                </Button>
+              </HideOnPhone>
               <Button as={Link} to={ROUTES.newProject} $size="sm">
-                Upload
+                New edit
               </Button>
-              <TextAction type="button" onClick={() => void logout()}>
-                Sign out
-              </TextAction>
+              <HideOnPhone>
+                <Button type="button" $variant="ghost" $size="sm" onClick={() => void logout()}>
+                  Sign out
+                </Button>
+              </HideOnPhone>
             </>
           ) : (
             <>
-              <TextAction type="button" onClick={() => openAuth('login')}>
-                Sign in
-              </TextAction>
-              <Button
-                type="button"
-                $size="sm"
-                onClick={() => openAuth('register')}
-              >
-                Get started
+              <HideOnPhone>
+                <Button
+                  type="button"
+                  $variant="secondary"
+                  $size="sm"
+                  onClick={() => openAuth('login')}
+                >
+                  Log in
+                </Button>
+              </HideOnPhone>
+              <Button type="button" $size="sm" onClick={() => openAuth('register')}>
+                Start now
               </Button>
             </>
           )}
           <MenuToggle
             type="button"
-            $solid={solid}
             $open={menuOpen}
             aria-expanded={menuOpen}
             aria-controls={menuId}
@@ -333,7 +238,7 @@ export function LandingHeader() {
         </Actions>
       </Inner>
 
-      <MobilePanel id={menuId} $solid={solid} $open={menuOpen}>
+      <MobilePanel id={menuId} $open={menuOpen}>
         {NAV_LINKS.map((link) => (
           <MobileLink key={link.to} to={link.to}>
             {link.label}
@@ -345,34 +250,22 @@ export function LandingHeader() {
               <Button as={Link} to={ROUTES.dashboard} $variant="secondary" $size="sm">
                 Dashboard
               </Button>
-              <Button as={Link} to={ROUTES.newProject} $size="sm">
-                Upload
+              <Button type="button" $variant="secondary" $size="sm" onClick={() => void logout()}>
+                Sign out
               </Button>
             </>
           ) : (
-            <>
-              <Button
-                type="button"
-                $variant="secondary"
-                $size="sm"
-                onClick={() => {
-                  setMenuOpen(false)
-                  openAuth('login')
-                }}
-              >
-                Sign in
-              </Button>
-              <Button
-                type="button"
-                $size="sm"
-                onClick={() => {
-                  setMenuOpen(false)
-                  openAuth('register')
-                }}
-              >
-                Get started
-              </Button>
-            </>
+            <Button
+              type="button"
+              $variant="secondary"
+              $size="sm"
+              onClick={() => {
+                setMenuOpen(false)
+                openAuth('login')
+              }}
+            >
+              Log in
+            </Button>
           )}
         </MobileActions>
       </MobilePanel>

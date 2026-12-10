@@ -120,8 +120,8 @@ const Mark = styled.span<{ $tone: DoneItem['tone'] }>`
   font-size: 0.72rem;
   font-weight: 700;
   background: ${({ $tone, theme }) => {
-    if ($tone === 'cut') return 'rgba(22, 163, 74, 0.12)'
-    if ($tone === 'look') return 'rgba(124, 58, 237, 0.12)'
+    if ($tone === 'cut') return 'rgba(46, 158, 91, 0.12)'
+    if ($tone === 'look') return 'rgba(15, 139, 141, 0.12)'
     if ($tone === 'audio') return 'rgba(14, 165, 233, 0.12)'
     if ($tone === 'export') return 'rgba(245, 158, 11, 0.14)'
     return theme.colors.primarySoft

@@ -107,7 +107,7 @@ const Err = styled.p`
   margin: 0;
   padding: 0.65rem 0.75rem;
   border-radius: 0.65rem;
-  background: rgba(220, 38, 38, 0.08);
+  background: rgba(255, 122, 61, 0.08);
   color: ${({ theme }) => theme.colors.error};
   font-size: 0.8rem;
 `

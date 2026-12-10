@@ -1,46 +1,74 @@
 /**
- * Site color system — only these 3 brand colors (plus tints/shades):
- * 1. Purple — #7C3AED  (actions, accents, links)
- * 2. Ink    — #1E1B4B  (text, dark panels)
- * 3. White  — #FFFFFF  (surfaces; soft page bg is a purple-tinted off-white)
+ * ClipAI design tokens — matched to the "Clip AI" prototype (v18).
+ *
+ * Palette
+ *  - Teal  #0F8B8D / deep #0A6466  → actions, links, highlights
+ *  - Ink   #10202B                  → text, dark panels
+ *  - Coral #FF7A3D                  → "cut" accent (silences, removed parts)
+ *  - Paper #F3F7F7                  → page background, white surfaces on top
+ *
+ * Type: Bricolage Grotesque (display) + DM Sans (body).
  */
 export const brandColors = {
-  purple: '#7c3aed',
-  ink: '#1e1b4b',
+  teal: '#0f8b8d',
+  tealDeep: '#0a6466',
+  tealBright: '#14a3a5',
+  ink: '#10202b',
+  coral: '#ff7a3d',
   white: '#ffffff',
 } as const
 
 export const theme = {
   colors: {
-    /* Brand triad */
-    purple: brandColors.purple,
-    navy: brandColors.ink,
+    /* Brand */
+    teal: brandColors.teal,
+    tealDeep: brandColors.tealDeep,
+    tealBright: brandColors.tealBright,
+    coral: brandColors.coral,
     white: brandColors.white,
+    /** @deprecated kept for older components — now teal */
+    purple: brandColors.teal,
+    /** @deprecated kept for older components — now ink */
+    navy: brandColors.ink,
 
-    /* Semantic aliases (all derived from the triad) */
-    primary: brandColors.purple,
-    primaryHover: '#6d28d9',
-    primarySoft: '#f5f3ff',
-    primaryMuted: '#c4b5fd',
+    /* Semantic */
+    primary: brandColors.teal,
+    primaryHover: brandColors.tealDeep,
+    primaryDeep: brandColors.tealDeep,
+    primarySoft: '#e0f2f1',
+    primaryMuted: '#9fd6d4',
+
+    accent: brandColors.coral,
+    accentSoft: '#ffe9de',
+    accentText: '#b4400f',
 
     ink: brandColors.ink,
+    inkSoft: '#3d5361',
+    mist: '#7a8c97',
     text: brandColors.ink,
-    textMuted: '#6b7280',
+    textMuted: '#3d5361',
     textOnDark: brandColors.white,
-    textOnDarkMuted: 'rgba(255, 255, 255, 0.75)',
+    textOnDarkMuted: 'rgba(255, 255, 255, 0.78)',
 
-    background: '#faf8ff',
+    background: '#f3f7f7',
     surface: brandColors.white,
-    elevated: '#f3f0ff',
-    border: '#e9e4f5',
+    elevated: '#eaf2f2',
+    border: '#dce7e8',
+    borderStrong: '#bfe0df',
 
-    error: '#dc2626',
-    success: '#16a34a',
+    error: '#d2421a',
+    errorSoft: '#ffe9de',
+    success: '#2e9e5b',
+    successSoft: '#e1f4e8',
+    successText: '#1f6e3f',
+    warning: '#f5a524',
+    warningSoft: '#fff1d6',
+    warningText: '#9a5b00',
   },
   fonts: {
-    heading: "'Plus Jakarta Sans', sans-serif",
-    body: "'Plus Jakarta Sans', sans-serif",
-    mono: "'IBM Plex Mono', monospace",
+    heading: "'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif",
+    body: "'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    mono: "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace",
   },
   fontSizes: {
     xs: '0.75rem',
@@ -52,7 +80,7 @@ export const theme = {
     '3xl': '1.875rem',
     '4xl': '2.25rem',
     '5xl': 'clamp(2.5rem, 5.5vw, 3.75rem)',
-    '6xl': 'clamp(2.75rem, 6vw, 4.25rem)',
+    '6xl': 'clamp(2.75rem, 6.4vw, 5rem)',
   },
   fontWeights: {
     regular: 400,
@@ -69,30 +97,41 @@ export const theme = {
     xl: '2rem',
     '2xl': '3rem',
     '3xl': '4.5rem',
-    '4xl': '6rem',
+    '4xl': '6.5rem',
   },
   radii: {
-    sm: '0.5rem',
-    md: '0.75rem',
-    lg: '1rem',
-    xl: '1.5rem',
+    sm: '8px',
+    md: '14px',
+    lg: '22px',
+    xl: '26px',
     full: '9999px',
   },
   shadows: {
-    sm: '0 1px 2px rgba(30, 27, 75, 0.05)',
-    md: '0 10px 30px rgba(30, 27, 75, 0.08)',
-    lg: '0 20px 50px rgba(124, 58, 237, 0.12)',
+    sm: '0 1px 2px rgba(16, 32, 43, 0.06)',
+    md: '0 1px 2px rgba(16, 32, 43, 0.06), 0 8px 24px rgba(10, 100, 102, 0.08)',
+    lg: '0 18px 50px rgba(10, 100, 102, 0.18)',
+    soft: '0 1px 2px rgba(16, 32, 43, 0.06), 0 8px 24px rgba(10, 100, 102, 0.08)',
+    lift: '0 18px 50px rgba(10, 100, 102, 0.18)',
+  },
+  gradients: {
+    primary: 'linear-gradient(135deg, #14a3a5, #0a6466)',
+    primaryHover: 'linear-gradient(135deg, #0f8b8d, #08494b)',
+    text: 'linear-gradient(100deg, #0a6466 0%, #0f8b8d 50%, #17b0a8 100%)',
+    warm: 'linear-gradient(100deg, #ffd27a, #ff7a3d)',
+    ink: 'linear-gradient(180deg, #132835, #0e1c25)',
   },
   breakpoints: {
+    phone: '600px',
     sm: '640px',
     md: '768px',
+    tablet: '880px',
     lg: '1024px',
     xl: '1280px',
   },
   transitions: {
     fast: '150ms ease',
     normal: '250ms ease',
-    slow: '600ms cubic-bezier(0.22, 1, 0.36, 1)',
+    slow: '600ms cubic-bezier(0.2, 0.8, 0.2, 1)',
   },
 } as const
 

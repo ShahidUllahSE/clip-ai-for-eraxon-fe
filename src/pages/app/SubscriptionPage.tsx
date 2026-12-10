@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { Button } from '@/components/ui'
+import { billingApi } from '@/api/billingApi'
 import { useAuth } from '@/context/AuthContext'
 import { PLANS, ROUTES } from '@/constants'
 import { PLAN_EDIT_QUOTA, type PlanId } from '@/types/app'
@@ -31,7 +32,7 @@ const FAQS = [
   },
   {
     q: 'Is payment live yet?',
-    a: 'Not yet. This page is the real subscription flow — choose, confirm, and your workspace updates instantly. Checkout can drop into the confirm step later.',
+    a: 'Yes. Paid plans are billed monthly through Stripe, and your plan updates once payment is confirmed.',
   },
   {
     q: 'What happens if I cancel?',
@@ -51,11 +52,11 @@ const Hero = styled.section`
   border-radius: 1.25rem;
   color: ${({ theme }) => theme.colors.white};
   background:
-    radial-gradient(circle at 92% 8%, rgba(167, 139, 250, 0.42), transparent 38%),
-    radial-gradient(circle at 8% 92%, rgba(124, 58, 237, 0.28), transparent 42%),
-    linear-gradient(145deg, #221e55 0%, #16132f 55%, #100e1c 100%);
-  border: 1px solid rgba(196, 181, 253, 0.22);
-  box-shadow: 0 18px 44px rgba(30, 27, 75, 0.18);
+    radial-gradient(circle at 92% 8%, rgba(95, 212, 207, 0.42), transparent 38%),
+    radial-gradient(circle at 8% 92%, rgba(15, 139, 141, 0.28), transparent 42%),
+    linear-gradient(145deg, #163845 0%, #10202b 55%, #0c1a23 100%);
+  border: 1px solid rgba(159, 214, 212, 0.22);
+  box-shadow: 0 18px 44px rgba(16, 32, 43, 0.18);
 
   @media (min-width: ${({ theme }) => theme.breakpoints.md}) {
     grid-template-columns: 1.4fr 0.9fr;
@@ -70,7 +71,7 @@ const Eyebrow = styled.p`
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #d8c9ff;
+  color: #bfe0df;
 `
 
 const Title = styled.h1`
@@ -98,7 +99,7 @@ const Sandbox = styled.p`
   border: 1px solid rgba(255, 255, 255, 0.18);
   font-size: 0.72rem;
   font-weight: 650;
-  color: #f3eeff;
+  color: #eaf5f4;
 `
 
 const HeroCard = styled.div`
@@ -141,7 +142,7 @@ const CreditFill = styled.div<{ $pct: number }>`
   height: 100%;
   width: ${({ $pct }) => `${Math.min(100, Math.max(0, $pct))}%`};
   border-radius: inherit;
-  background: linear-gradient(90deg, #c4b5fd, #7c3aed);
+  background: linear-gradient(90deg, #9fd6d4, #0f8b8d);
 `
 
 const HeroMeta = styled.p`
@@ -192,13 +193,13 @@ const Card = styled.article<{ $active?: boolean; $featured?: boolean }>`
       $active
         ? theme.colors.primary
         : $featured
-          ? 'rgba(124, 58, 237, 0.42)'
+          ? 'rgba(15, 139, 141, 0.42)'
           : theme.colors.border};
   background: ${({ theme, $active, $featured }) =>
     $active
       ? `linear-gradient(180deg, ${theme.colors.primarySoft}, ${theme.colors.surface} 55%)`
       : $featured
-        ? 'linear-gradient(180deg, #f7f4ff, #ffffff 48%)'
+        ? 'linear-gradient(180deg, #f3f7f7, #ffffff 48%)'
         : theme.colors.surface};
   box-shadow: ${({ theme, $featured, $active }) =>
     $active || $featured ? theme.shadows.md : theme.shadows.sm};
@@ -300,7 +301,7 @@ const Banner = styled.p<{ $tone: 'ok' | 'bad' }>`
   font-size: 0.86rem;
   line-height: 1.45;
   background: ${({ $tone }) =>
-    $tone === 'ok' ? 'rgba(22, 163, 74, 0.1)' : 'rgba(220, 38, 38, 0.08)'};
+    $tone === 'ok' ? 'rgba(46, 158, 91, 0.1)' : 'rgba(255, 122, 61, 0.08)'};
   color: ${({ theme, $tone }) =>
     $tone === 'ok' ? theme.colors.success : theme.colors.error};
 `
@@ -314,8 +315,8 @@ const Warn = styled.div`
   margin-bottom: 1rem;
   padding: 0.85rem 1rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(220, 38, 38, 0.18);
-  background: rgba(220, 38, 38, 0.06);
+  border: 1px solid rgba(255, 122, 61, 0.18);
+  background: rgba(255, 122, 61, 0.06);
 `
 
 const WarnCopy = styled.p`
@@ -472,7 +473,7 @@ function quotaLabel(planId: PlanId) {
 }
 
 export function SubscriptionPage() {
-  const { user, setPlan, cancelSubscription } = useAuth()
+  const { user, setPlan, cancelSubscription, refreshUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
@@ -496,6 +497,30 @@ export function SubscriptionPage() {
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams])
 
+  // Stripe returns the customer here. The webhook may land a few seconds later, so poll the user for a while.
+  useEffect(() => {
+    const status = searchParams.get('status')
+    if (status === 'cancelled') {
+      setMsg('Checkout was cancelled. No payment was taken.')
+      setSearchParams({}, { replace: true })
+      return
+    }
+    if (status !== 'success') return
+
+    setMsg('Payment received. Activating your plan…')
+    let tries = 0
+    const timer = window.setInterval(() => {
+      tries += 1
+      void refreshUser().catch(() => undefined)
+      if (tries >= 8) {
+        window.clearInterval(timer)
+        setMsg('Payment confirmed. If your plan has not updated yet, refresh this page in a minute.')
+        setSearchParams({}, { replace: true })
+      }
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [searchParams, setSearchParams, refreshUser])
+
   const confirmPlan = async () => {
     if (!pendingPlan) return
     setBusy(true)
@@ -503,6 +528,19 @@ export function SubscriptionPage() {
     setMsg('')
     try {
       const next = planById(pendingPlan)
+      if (pendingPlan === 'standard' || pendingPlan === 'pro') {
+        const result = await billingApi.checkout(pendingPlan)
+        if ('url' in result) {
+          window.location.assign(result.url)
+          return
+        }
+        await refreshUser()
+        setMsg(
+          `Your plan is changing to ${next?.name ?? pendingPlan}. Tokens refresh once Stripe confirms the payment.`,
+        )
+        setPendingPlan(null)
+        return
+      }
       await setPlan(pendingPlan)
       setMsg(
         canceled
@@ -543,10 +581,9 @@ export function SubscriptionPage() {
           <Title>Choose the plan that matches your posting pace</Title>
           <Lead>
             One successful render uses one token. Failed jobs never count.
-            Switch plans anytime. Limits apply immediately. No payment method
-            is collected yet.
+            Switch plans anytime. Paid plans are billed monthly through Stripe.
           </Lead>
-          <Sandbox>No payment required · plan limits apply in this workspace</Sandbox>
+          <Sandbox>Secure monthly billing by Stripe</Sandbox>
         </div>
         <HeroCard>
           <HeroLabel>
@@ -565,7 +602,7 @@ export function SubscriptionPage() {
             {canceled
               ? 'New renders are paused until you reactivate a plan.'
               : needsPlan
-                ? 'Confirm a plan below to unlock renders. No card needed.'
+                ? 'Pick a plan below to start rendering.'
               : currentId === 'unlimited'
                 ? 'Fair-use unlimited tokens · failed jobs never count'
                 : `${remaining} of ${quota} tokens this cycle · failed jobs never count`}
@@ -579,8 +616,7 @@ export function SubscriptionPage() {
       {needsPlan && !canceled && (
         <Warn>
           <WarnCopy>
-            <strong>Confirm a plan to start editing.</strong> Limits are applied
-            as soon as you confirm. No payment method is needed right now.
+            <strong>Confirm a plan to start editing.</strong> Limits are applied as soon as payment is confirmed.
           </WarnCopy>
         </Warn>
       )}
@@ -609,7 +645,7 @@ export function SubscriptionPage() {
           const active = user?.billingStatus === 'active' && user?.planId === plan.id
           const featured = 'featured' in plan && Boolean(plan.featured)
           const kindForCard = changeKind(currentId, plan.id)
-          const label = needsPlan
+          const label = plan.id === 'unlimited' ? 'Admin plan' : needsPlan
             ? `Activate ${plan.name}`
             : canceled
             ? `Reactivate ${plan.name}`
@@ -644,7 +680,7 @@ export function SubscriptionPage() {
               </Perks>
               <Button
                 type="button"
-                disabled={busy || active}
+                disabled={busy || active || plan.id === 'unlimited'}
                 $variant={active ? 'secondary' : 'primary'}
                 onClick={() => {
                   setError('')
@@ -671,8 +707,7 @@ export function SubscriptionPage() {
           <StepNo>Step 2</StepNo>
           <StepTitle>Confirm the change</StepTitle>
           <StepText>
-            You review tokens and the new tier before anything applies. Later,
-            this is where checkout will live.
+            You review tokens and the new tier before anything applies. Paid plans open secure Stripe checkout.
           </StepText>
         </Step>
         <Step>
@@ -726,8 +761,8 @@ export function SubscriptionPage() {
             </DialogTitle>
             <DialogText>
               {canceled || needsPlan
-                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. No payment is taken.`
-                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)}. Nothing is charged now.`}
+                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. ${pendingPlan === 'basic' ? 'No payment is taken.' : 'You will go to secure Stripe checkout.'}`
+                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)}. ${pendingPlan === 'basic' ? 'Nothing is charged now.' : 'Billing starts after Stripe checkout.'}`}
             </DialogText>
             <DialogActions>
               <Button

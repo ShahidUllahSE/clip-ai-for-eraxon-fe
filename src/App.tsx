@@ -32,7 +32,9 @@ import { AdminUsagePage } from '@/pages/admin/AdminUsagePage'
 import { AdminUserDetailPage } from '@/pages/admin/AdminUserDetailPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { AccountPage } from '@/pages/app/AccountPage'
+import { CaptionsPage } from '@/pages/app/CaptionsPage'
 import { DashboardPage } from '@/pages/app/DashboardPage'
+import { HighlightsPage } from '@/pages/app/HighlightsPage'
 import { NewProjectPage } from '@/pages/app/NewProjectPage'
 import { ProjectDetailPage } from '@/pages/app/ProjectDetailPage'
 import { SubscriptionPage } from '@/pages/app/SubscriptionPage'
@@ -65,6 +67,8 @@ function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="projects/new" element={<NewProjectPage />} />
                 <Route path="projects/:id" element={<ProjectDetailPage />} />
+                <Route path="highlights" element={<HighlightsPage />} />
+                <Route path="captions" element={<CaptionsPage />} />
                 <Route path="account" element={<AccountPage />} />
                 <Route path="subscription" element={<SubscriptionPage />} />
                 <Route path="support" element={<SupportPage />} />

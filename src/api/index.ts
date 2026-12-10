@@ -22,5 +22,6 @@ export { adminApi } from "./adminApi";
 export { captionsApi } from "./captionsApi";
 export { projectsApi } from "./projectsApi";
 export { settingsApi } from "./settingsApi";
+export { subtitlesApi } from "./subtitlesApi";
 export { supportApi } from "./supportApi";
 export { API_BASE_URL, ApiError, apiDelay, apiFetch, getToken } from "./client";

@@ -34,7 +34,7 @@ const Section = styled.section`
   position: relative;
   padding: ${({ theme }) => `${theme.space['2xl']} 0`};
   background:
-    radial-gradient(circle at 10% 0%, rgba(124, 58, 237, 0.08), transparent 40%),
+    radial-gradient(circle at 10% 0%, rgba(15, 139, 141, 0.08), transparent 40%),
     ${({ theme }) => theme.colors.white};
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 `

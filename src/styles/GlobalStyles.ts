@@ -20,10 +20,8 @@ export const GlobalStyles = createGlobalStyle`
     font-family: ${({ theme }) => theme.fonts.body};
     font-size: ${({ theme }) => theme.fontSizes.md};
     color: ${({ theme }) => theme.colors.text};
-    background:
-      radial-gradient(circle at top left, rgba(124, 58, 237, 0.08), transparent 42%),
-      ${({ theme }) => theme.colors.background};
-    line-height: 1.6;
+    background: ${({ theme }) => theme.colors.background};
+    line-height: 1.55;
     min-height: 100vh;
   }
 
@@ -47,6 +45,7 @@ export const GlobalStyles = createGlobalStyle`
   textarea,
   select {
     font: inherit;
+    color: inherit;
   }
 
   a {
@@ -66,14 +65,31 @@ export const GlobalStyles = createGlobalStyle`
   h5,
   h6 {
     font-family: ${({ theme }) => theme.fonts.heading};
-    font-weight: ${({ theme }) => theme.fontWeights.bold};
-    line-height: 1.15;
-    letter-spacing: -0.03em;
+    font-weight: ${({ theme }) => theme.fontWeights.extrabold};
+    line-height: 1.08;
+    letter-spacing: -0.02em;
     color: ${({ theme }) => theme.colors.ink};
+  }
+
+  :focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.primary};
+    outline-offset: 2px;
+    border-radius: 6px;
   }
 
   ::selection {
     background: ${({ theme }) => theme.colors.primary};
     color: ${({ theme }) => theme.colors.white};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 `

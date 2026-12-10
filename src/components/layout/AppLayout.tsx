@@ -15,7 +15,7 @@ const Main = styled.main`
 
 const Banner = styled.div`
   padding: 0.55rem 1rem;
-  background: linear-gradient(90deg, #5b21b6, #7c3aed);
+  background: linear-gradient(90deg, #0a6466, #0f8b8d);
   color: #fff;
   font-size: 0.82rem;
   font-weight: 600;

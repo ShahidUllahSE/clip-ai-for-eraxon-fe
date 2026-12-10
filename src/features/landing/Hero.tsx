@@ -48,17 +48,17 @@ const Banner = styled.div`
     background:
       linear-gradient(
         90deg,
-        rgba(30, 27, 75, 0.94) 0%,
-        rgba(30, 27, 75, 0.88) 28%,
-        rgba(30, 27, 75, 0.55) 48%,
-        rgba(30, 27, 75, 0.18) 68%,
-        rgba(30, 27, 75, 0.28) 100%
+        rgba(16, 32, 43, 0.94) 0%,
+        rgba(16, 32, 43, 0.88) 28%,
+        rgba(16, 32, 43, 0.55) 48%,
+        rgba(16, 32, 43, 0.18) 68%,
+        rgba(16, 32, 43, 0.28) 100%
       ),
       linear-gradient(
         180deg,
-        rgba(30, 27, 75, 0.45) 0%,
+        rgba(16, 32, 43, 0.45) 0%,
         transparent 32%,
-        rgba(30, 27, 75, 0.35) 100%
+        rgba(16, 32, 43, 0.35) 100%
       );
   }
 `
@@ -100,7 +100,7 @@ const Brand = styled.h1`
   line-height: 0.92;
   color: ${({ theme }) => theme.colors.white};
   margin-bottom: ${({ theme }) => theme.space.md};
-  text-shadow: 0 8px 32px rgba(30, 27, 75, 0.45);
+  text-shadow: 0 8px 32px rgba(16, 32, 43, 0.45);
   animation: ${fadeUp} 0.9s ${({ theme }) => theme.transitions.slow} both;
 `
 
@@ -116,7 +116,7 @@ const Headline = styled.p`
   line-height: 1.25;
   color: ${({ theme }) => theme.colors.white};
   margin-bottom: ${({ theme }) => theme.space.md};
-  text-shadow: 0 4px 20px rgba(30, 27, 75, 0.4);
+  text-shadow: 0 4px 20px rgba(16, 32, 43, 0.4);
   animation: ${fadeUp} 0.9s 0.08s ${({ theme }) => theme.transitions.slow} both;
 `
 

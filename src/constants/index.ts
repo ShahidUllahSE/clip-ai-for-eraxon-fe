@@ -17,6 +17,8 @@ export const ROUTES = {
   verifyEmail: '/verify-email',
   dashboard: '/app',
   newProject: '/app/projects/new',
+  highlights: '/app/highlights',
+  captions: '/app/captions',
   project: (id: string) => `/app/projects/${id}`,
   account: '/app/account',
   subscription: '/app/subscription',

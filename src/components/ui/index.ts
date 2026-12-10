@@ -1,5 +1,7 @@
-export { Button } from './Button'
+export { Badge, Card, type BadgeTone } from './Badge'
+export { Button, type ButtonVariant } from './Button'
 export { ConfirmModal } from './ConfirmModal'
 export { Container } from './Container'
 export { Field, Input, Select, TextArea, ErrorText, HelpText } from './Form'
+export { Logo } from './Logo'
 export { Skeleton, SkeletonBlock } from './Skeleton'

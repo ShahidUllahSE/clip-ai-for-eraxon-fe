@@ -225,7 +225,7 @@ const Pill = styled.span<{ $tone?: 'ok' | 'warn' | 'muted' }>`
     $tone === 'ok'
       ? theme.colors.primarySoft
       : $tone === 'warn'
-        ? 'rgba(220, 38, 38, 0.1)'
+        ? 'rgba(255, 122, 61, 0.1)'
         : theme.colors.elevated};
   color: ${({ theme, $tone }) =>
     $tone === 'ok'
@@ -283,7 +283,7 @@ const MeterFill = styled.div<{ $pct: number }>`
   height: 100%;
   width: ${({ $pct }) => `${Math.max(0, Math.min(100, $pct))}%`};
   border-radius: inherit;
-  background: linear-gradient(90deg, #8b5cf6, #7c3aed);
+  background: linear-gradient(90deg, #14a3a5, #0f8b8d);
 `
 
 const CompactList = styled.ul`

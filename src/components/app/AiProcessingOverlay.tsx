@@ -69,7 +69,7 @@ const ScanLine = styled.div`
   background: linear-gradient(
     180deg,
     transparent,
-    rgba(196, 181, 253, 0.22),
+    rgba(159, 214, 212, 0.22),
     transparent
   );
   animation: ${scan} 2.4s ease-in-out infinite;
@@ -88,8 +88,8 @@ const Ring = styled.div`
   inset: 0;
   border-radius: 50%;
   border: 2px solid transparent;
-  border-top-color: #c4b5fd;
-  border-right-color: rgba(196, 181, 253, 0.35);
+  border-top-color: #9fd6d4;
+  border-right-color: rgba(159, 214, 212, 0.35);
   animation: ${orbit} 1.1s linear infinite;
 `
 
@@ -97,7 +97,7 @@ const Glow = styled.div`
   position: absolute;
   inset: 18%;
   border-radius: 50%;
-  background: radial-gradient(circle, #a78bfa, #6d28d9 70%);
+  background: radial-gradient(circle, #5fd4cf, #0a6466 70%);
   animation: ${pulse} 1.6s ease-in-out infinite;
 `
 
@@ -114,7 +114,7 @@ const WaveBar = styled.span<{ $delay: number }>`
   width: 0.28rem;
   height: 100%;
   border-radius: 999px;
-  background: #ddd6fe;
+  background: #c8e8e7;
   transform-origin: bottom;
   animation: ${bar} 0.9s ease-in-out infinite;
   animation-delay: ${({ $delay }) => `${$delay}s`};
@@ -155,8 +155,8 @@ const Step = styled.li<{ $state: 'done' | 'active' | 'todo' }>`
     $state === 'todo'
       ? 'rgba(248, 250, 252, 0.4)'
       : $state === 'active'
-        ? '#f5f3ff'
-        : 'rgba(196, 181, 253, 0.9)'};
+        ? '#e0f2f1'
+        : 'rgba(159, 214, 212, 0.9)'};
 
   &::before {
     content: '';
@@ -167,10 +167,10 @@ const Step = styled.li<{ $state: 'done' | 'active' | 'todo' }>`
       $state === 'todo'
         ? 'rgba(248, 250, 252, 0.25)'
         : $state === 'active'
-          ? '#c4b5fd'
+          ? '#9fd6d4'
           : '#86efac'};
     box-shadow: ${({ $state }) =>
-      $state === 'active' ? '0 0 0 4px rgba(196, 181, 253, 0.2)' : 'none'};
+      $state === 'active' ? '0 0 0 4px rgba(159, 214, 212, 0.2)' : 'none'};
   }
 `
 
@@ -190,8 +190,8 @@ const ProgressFill = styled.div<{ $value: number }>`
   background: linear-gradient(
     90deg,
     transparent,
-    #c4b5fd,
-    #a78bfa,
+    #9fd6d4,
+    #5fd4cf,
     transparent
   );
   background-size: 200% 100%;

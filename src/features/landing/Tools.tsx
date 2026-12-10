@@ -66,7 +66,7 @@ const fadeIn = keyframes`
 const Section = styled.section`
   padding: ${({ theme }) => `${theme.space['3xl']} 0 ${theme.space['4xl']}`};
   background:
-    radial-gradient(circle at 80% 10%, rgba(124, 58, 237, 0.07), transparent 35%),
+    radial-gradient(circle at 80% 10%, rgba(15, 139, 141, 0.07), transparent 35%),
     ${({ theme }) => theme.colors.background};
 `
 
@@ -130,7 +130,7 @@ const Tab = styled.button<{ $active: boolean }>`
   ${({ $active }) =>
     $active &&
     `
-    box-shadow: 0 8px 18px rgba(124, 58, 237, 0.28);
+    box-shadow: 0 8px 18px rgba(15, 139, 141, 0.28);
   `}
 
   &:hover {

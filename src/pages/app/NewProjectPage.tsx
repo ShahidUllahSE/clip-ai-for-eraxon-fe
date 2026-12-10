@@ -188,11 +188,11 @@ const DropIcon = styled.div`
   border-radius: 0.7rem;
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, #a78bfa, #7c3aed);
+  background: linear-gradient(145deg, #5fd4cf, #0f8b8d);
   color: #fff;
   font-size: 1.1rem;
   font-weight: 700;
-  box-shadow: 0 8px 18px rgba(124, 58, 237, 0.28);
+  box-shadow: 0 8px 18px rgba(15, 139, 141, 0.28);
 `;
 
 const DropTitle = styled.p`
@@ -255,6 +255,25 @@ const RemoveClip = styled.button`
     color: ${({ theme }) => theme.colors.ink};
   }
 `;
+
+const SubtitleNote = styled.p`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.inkSoft};
+
+  span {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    background: ${({ theme }) => theme.colors.primarySoft};
+    color: ${({ theme }) => theme.colors.primaryDeep};
+  }
+`
 
 const HiddenInput = styled.input`
   display: none;
@@ -487,7 +506,7 @@ const Progress = styled.div`
 const ProgressBar = styled.div<{ $value: number }>`
   height: 100%;
   width: ${({ $value }) => `${$value}%`};
-  background: linear-gradient(90deg, #a78bfa, #7c3aed);
+  background: linear-gradient(90deg, #5fd4cf, #0f8b8d);
   transition: width 0.2s ease;
 `;
 
@@ -1301,6 +1320,11 @@ export function NewProjectPage() {
                   else void addClips(selected);
                 }}
               />
+              <SubtitleNote>
+                <span aria-hidden>CC</span>
+                Subtitles (SRT, VTT and text) are extracted automatically when
+                your upload finishes — find them on the project page.
+              </SubtitleNote>
               {!isCombine && clips.length > 0 && (
                 <ClipList>
                   {clips.map((clip) => (
@@ -1465,7 +1489,7 @@ export function NewProjectPage() {
                       flexWrap: "wrap",
                       marginTop: "0.85rem",
                       paddingTop: "0.85rem",
-                      borderTop: "1px solid #e9e4f5",
+                      borderTop: "1px solid #dce7e8",
                     }}
                   >
                     <Button

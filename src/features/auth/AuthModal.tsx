@@ -1,216 +1,222 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import styled, { keyframes } from 'styled-components'
-import { Button } from '@/components/ui'
+import styled from 'styled-components'
+import { RotateCcw, Scissors } from 'lucide-react'
+import { Button, Input, Logo } from '@/components/ui'
 import { useAppSettings } from '@/context/AppSettingsContext'
 import { useAuth } from '@/context/AuthContext'
 import { APP_NAME, PLANS, ROUTES } from '@/constants'
 import { PLAN_EDIT_QUOTA, type PlanId } from '@/types/app'
+import cooking from '@/assets/landing/people/cooking.jpg'
+import podcast from '@/assets/landing/people/podcast.jpg'
+import review from '@/assets/landing/people/review.jpg'
+import wellness from '@/assets/landing/people/wellness.jpg'
 import { useAuthModal } from './AuthModalContext'
+import {
+  AuthArtSide,
+  AuthFormSide,
+  AuthLayout,
+  BrandButton,
+  OrDivider,
+  WaveCard,
+  WaveClock,
+  WaveHeader,
+  WaveLegend,
+  WaveReplay,
+  WaveSegment,
+  WaveTrack,
+} from './authStyles'
 
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to { opacity: 1; }
-`
-
-const riseIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-`
-
+/* Full-screen overlay that hosts the split sign-in layout. */
 const Overlay = styled.div`
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: ${({ theme }) => theme.space.lg};
-  background: rgba(30, 27, 75, 0.55);
-  backdrop-filter: blur(6px);
-  animation: ${fadeIn} 0.2s ease both;
-`
-
-const Dialog = styled.div`
-  position: relative;
-  width: min(100%, 26rem);
-  max-height: min(90svh, 40rem);
-  overflow: auto;
-  padding: ${({ theme }) => theme.space['2xl']};
-  border-radius: ${({ theme }) => theme.radii.xl};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.lg};
-  animation: ${riseIn} 0.28s ${({ theme }) => theme.transitions.slow} both;
-`
-
-const Close = styled.button`
-  position: absolute;
-  top: ${({ theme }) => theme.space.md};
-  right: ${({ theme }) => theme.space.md};
-  width: 2.25rem;
-  height: 2.25rem;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.elevated};
-  color: ${({ theme }) => theme.colors.ink};
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.primarySoft};
-    color: ${({ theme }) => theme.colors.primary};
-  }
-`
-
-const Title = styled.h2`
-  font-size: ${({ theme }) => theme.fontSizes['2xl']};
-  margin-bottom: ${({ theme }) => theme.space.sm};
-  padding-right: 2rem;
-`
-
-const Lead = styled.p`
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  margin-bottom: ${({ theme }) => theme.space.xl};
-`
-
-const Form = styled.form`
-  display: grid;
-`
-
-const Field = styled.label`
-  display: grid;
-  gap: ${({ theme }) => theme.space.sm};
-  margin-bottom: ${({ theme }) => theme.space.md};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  font-weight: ${({ theme }) => theme.fontWeights.medium};
-`
-
-const Input = styled.input`
-  width: 100%;
-  padding: 0.85rem 1rem;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.md};
+  overflow-y: auto;
   background: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.ink};
-
-  &:focus {
-    outline: 2px solid ${({ theme }) => theme.colors.primaryMuted};
-    border-color: ${({ theme }) => theme.colors.primary};
-  }
-`
-
-const PasswordWrap = styled.div`
-  position: relative;
-`
-
-const PasswordInput = styled(Input)`
-  padding-right: 3rem;
-`
-
-const TogglePassword = styled.button`
-  position: absolute;
-  top: 50%;
-  right: 0.35rem;
-  transform: translateY(-50%);
-  width: 2.4rem;
-  height: 2.15rem;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: transparent;
-  color: ${({ theme }) => theme.colors.textMuted};
-  cursor: pointer;
-
-  svg {
-    display: block;
-  }
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.ink};
-    background: ${({ theme }) => theme.colors.elevated};
-  }
-`
-
-const Submit = styled(Button)`
-  width: 100%;
-  margin-top: ${({ theme }) => theme.space.sm};
-`
-
-const Footer = styled.div`
-  margin-top: ${({ theme }) => theme.space.lg};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textMuted};
-  text-align: center;
-  display: grid;
-  gap: ${({ theme }) => theme.space.sm};
-`
-
-const Forgot = styled(Link)`
-  color: ${({ theme }) => theme.colors.primary};
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-`
-
-const ErrorMsg = styled.p`
-  color: ${({ theme }) => theme.colors.error};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  margin-bottom: ${({ theme }) => theme.space.md};
-`
-
-const Switch = styled.button`
-  border: none;
-  background: none;
-  padding: 0;
-  color: ${({ theme }) => theme.colors.primary};
-  font: inherit;
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
 `
 
 const PlanGrid = styled.div`
   display: grid;
-  gap: 0.35rem;
-  margin-bottom: ${({ theme }) => theme.space.md};
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 `
 
 const PlanOption = styled.label<{ $active: boolean }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.65rem;
-  border: 1px solid
-    ${({ theme, $active }) =>
-      $active ? theme.colors.primary : theme.colors.border};
-  background: ${({ theme, $active }) =>
-    $active ? theme.colors.primarySoft : theme.colors.elevated};
+  position: relative;
+  display: block;
   cursor: pointer;
-  font-size: 0.78rem;
+  padding: 10px 12px;
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ $active, theme }) => ($active ? theme.colors.primarySoft : theme.colors.white)};
+  border: 1.5px solid ${({ $active, theme }) => ($active ? theme.colors.primary : theme.colors.border)};
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 
   strong {
-    font-size: 0.82rem;
+    display: block;
+    font-size: 14.5px;
+    color: ${({ theme }) => theme.colors.ink};
   }
 
-  span {
-    color: ${({ theme }) => theme.colors.textMuted};
-    font-size: 0.72rem;
+  small {
+    font-size: 12.5px;
+    color: ${({ theme }) => theme.colors.mist};
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.primary};
+  }
+
+  &:focus-within {
+    outline: 3px solid ${({ theme }) => theme.colors.primary};
+    outline-offset: 2px;
   }
 `
+
+const FieldLabel = styled.span`
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.inkSoft};
+  margin-bottom: 6px;
+`
+
+const LabelRow = styled.div`
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+
+  a {
+    font-size: 13px;
+    font-weight: 600;
+    color: ${({ theme }) => theme.colors.primary};
+    margin-bottom: 6px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+`
+
+/* ------------------------------------------------------------------ */
+
+function Icon({ d, size = 18 }: { d: string; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  )
+}
+
+const ICONS = {
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 5-5 8-5s6.5 1 8 5',
+  mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 3l18 18',
+  back: 'M19 12H5M11 18l-6-6 6-6',
+  alert: 'M12 8v5M12 16.5v.5M12 3l10 18H2z',
+  check: 'M5 12l5 5L19 7',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+}
+
+/* Animated "dead air removed" waveform from the prototype. */
+function seeded(seed: number) {
+  let t = seed
+  return () => (t = (t * 9301 + 49297) % 233280) / 233280
+}
+
+function DeadAirWave() {
+  const segments = useMemo(() => {
+    const rand = seeded(7)
+    const kinds = ['speech', 'silence', 'speech', 'mistake', 'speech', 'silence', 'speech', 'silence', 'speech']
+    const counts = [16, 6, 12, 7, 18, 5, 10, 7, 14]
+    return kinds.map((kind, i) => ({
+      kind,
+      bars: Array.from({ length: counts[i] }, () => (kind === 'silence' ? 6 + rand() * 6 : 22 + rand() * 70)),
+    }))
+  }, [])
+  const [cut, setCut] = useState(false)
+
+  useEffect(() => {
+    if (cut) return
+    const t = setTimeout(() => setCut(true), 1400)
+    return () => clearTimeout(t)
+  }, [cut])
+
+  return (
+    <WaveCard aria-label="Animated example: silences and a repeated take are cut from a recording">
+      <WaveHeader>
+        <span>
+          <strong>founder-update-raw.mp4</strong>
+        </span>
+        <WaveClock $cut={cut} aria-live="polite">
+          {cut ? '2:51' : '3:42'}
+        </WaveClock>
+      </WaveHeader>
+      <WaveTrack>
+        {segments.map((seg, i) => (
+          <WaveSegment key={i} $kind={seg.kind} $cut={cut} $w={seg.bars.length * 6 + 2}>
+            {seg.bars.map((h, j) => (
+              <span key={j} style={{ height: `${h}%` }} />
+            ))}
+          </WaveSegment>
+        ))}
+      </WaveTrack>
+      <WaveLegend>
+        <span>
+          <i style={{ background: '#0F8B8D' }} />
+          Speech kept
+        </span>
+        <span>
+          <i style={{ background: '#FF7A3D' }} />
+          Silences and repeated takes removed
+        </span>
+        <span style={{ marginLeft: 'auto' }}>
+          <WaveReplay type="button" onClick={() => setCut(false)}>
+            {cut ? (
+              <>
+                <RotateCcw size={14} /> Replay
+              </>
+            ) : (
+              <>
+                <Scissors size={14} /> Cutting…
+              </>
+            )}
+          </WaveReplay>
+        </span>
+      </WaveLegend>
+    </WaveCard>
+  )
+}
+
+const fanClips: Array<[string, string, string, string]> = [
+  [podcast, '0:58', 'the real ', 'reason'],
+  [cooking, '0:41', 'the secret ', 'ingredient'],
+  [wellness, '0:43', '3 tips for ', 'better sleep'],
+  [review, '1:02', 'is it ', 'worth it?'],
+]
+
+/* ------------------------------------------------------------------ */
 
 export function AuthModal() {
   const { mode, isOpen, closeAuth, switchMode, intendedPlanId } = useAuthModal()
@@ -220,6 +226,7 @@ export function AuthModal() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [password, setPassword] = useState('')
   const [planId, setPlanId] = useState<PlanId>('basic')
 
   useEffect(() => {
@@ -234,6 +241,7 @@ export function AuthModal() {
     window.addEventListener('keydown', onKeyDown)
     setError('')
     setShowPassword(false)
+    setPassword('')
     setPlanId(intendedPlanId ?? (settings.defaultPlanSlug as PlanId) ?? 'basic')
 
     return () => {
@@ -247,6 +255,14 @@ export function AuthModal() {
   const isLogin = mode === 'login'
   const signupsClosed = !isLogin && !settings.allowSignups
 
+  const strength =
+    password.length < 6
+      ? 0
+      : [true, /[A-Z]/.test(password) && /[a-z]/.test(password), /\d/.test(password), /[^A-Za-z0-9]/.test(password)].filter(
+          Boolean,
+        ).length
+  const strengthLabel = ['Too short', 'Weak', 'Okay', 'Good', 'Strong'][strength]
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (signupsClosed) {
@@ -257,7 +273,6 @@ export function AuthModal() {
     setError('')
     const data = new FormData(event.currentTarget)
     const email = String(data.get('email') ?? '')
-    const password = String(data.get('password') ?? '')
     const name = String(data.get('name') ?? '')
     try {
       if (isLogin) {
@@ -277,150 +292,237 @@ export function AuthModal() {
   }
 
   return (
-    <Overlay
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) closeAuth()
-      }}
-    >
-      <Dialog
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-modal-title"
-      >
-        <Close type="button" aria-label="Close" onClick={closeAuth}>
-          ×
-        </Close>
-        <Title id="auth-modal-title">
-          {isLogin ? `Sign in to ${APP_NAME}` : 'Create your account'}
-        </Title>
-        <Lead>
-          {isLogin
-            ? 'Access your projects, remaining edits, and exports.'
-            : signupsClosed
-              ? 'New signups are temporarily closed.'
-              : 'Pick a plan, then confirm it — no card needed yet.'}
-        </Lead>
-        {error && <ErrorMsg>{error}</ErrorMsg>}
-        {signupsClosed ? (
-          <Submit type="button" onClick={() => switchMode('login')}>
-            Sign in instead
-          </Submit>
-        ) : (
-          <Form onSubmit={(e) => void onSubmit(e)}>
-            {!isLogin && (
-              <Field>
-                Name
-                <Input type="text" name="name" placeholder="Your name" required />
-              </Field>
-            )}
-            {!isLogin && (
-              <Field>
-                Plan
-                <PlanGrid>
-                  {PLANS.map((plan) => (
-                    <PlanOption key={plan.id} $active={planId === plan.id}>
-                      <div>
-                        <strong>{plan.name}</strong>
-                        <span>
-                          {' '}
-                          {plan.id === 'unlimited'
-                            ? 'Unlimited tokens'
-                            : `${PLAN_EDIT_QUOTA[plan.id]} tokens / mo`}
-                        </span>
-                      </div>
-                      <input
-                        type="radio"
-                        name="planId"
-                        checked={planId === plan.id}
-                        onChange={() => setPlanId(plan.id)}
-                      />
-                    </PlanOption>
-                  ))}
-                </PlanGrid>
-              </Field>
-            )}
-            <Field>
-              Email
-              <Input
-                type="email"
-                name="email"
-                placeholder="you@email.com"
-                required
-                autoComplete="email"
-              />
-            </Field>
-            <Field>
-              Password
-              <PasswordWrap>
-                <PasswordInput
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  placeholder="••••••••"
-                  required
-                  minLength={6}
-                  autoComplete={isLogin ? 'current-password' : 'new-password'}
-                />
-                <TogglePassword
-                  type="button"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((open) => !open)}
-                >
-                  {showPassword ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path
-                        d="M3 3l18 18M10.6 10.7a2.5 2.5 0 003.5 3.5M9.9 5.6A10.8 10.8 0 0112 5.4c5.2 0 9.2 3.4 10.6 6.6a11.7 11.7 0 01-4.2 5.1M6.6 6.7A11.6 11.6 0 001.4 12C2.8 15.2 6.8 18.6 12 18.6c1.4 0 2.7-.2 3.9-.7"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  ) : (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path
-                        d="M2 12s3.6-6.6 10-6.6S22 12 22 12s-3.6 6.6-10 6.6S2 12 2 12z"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                      />
-                      <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+    <Overlay role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <AuthLayout>
+        <AuthFormSide>
+          <div className="bar">
+            <BrandButton type="button" onClick={closeAuth} aria-label="Back to home">
+              <Logo />
+            </BrandButton>
+            <button type="button" className="back" onClick={closeAuth}>
+              <Icon d={ICONS.back} size={16} />
+              Back
+            </button>
+          </div>
+
+          <form onSubmit={(e) => void onSubmit(e)}>
+            <span className="pill">
+              <i />
+              {isLogin ? 'Your edits are waiting' : 'Pick a plan · No card needed yet'}
+            </span>
+            <h1 id="auth-modal-title">
+              {isLogin ? (
+                <>
+                  Welcome <span className="hl">back</span>
+                </>
+              ) : (
+                <>
+                  Create your <span className="hl">account</span>
+                </>
+              )}
+            </h1>
+            <p className="sub">
+              {isLogin
+                ? `Log in to ${APP_NAME} to see your videos and edits.`
+                : signupsClosed
+                  ? 'New signups are temporarily closed.'
+                  : 'Pick a plan, then confirm it on the next screen.'}
+            </p>
+
+            {signupsClosed ? (
+              <Button type="button" $block $size="lg" className="sbm" onClick={() => switchMode('login')}>
+                Sign in instead
+              </Button>
+            ) : (
+              <>
+                {!isLogin && (
+                  <div className="field">
+                    <FieldLabel>Plan</FieldLabel>
+                    <PlanGrid role="radiogroup" aria-label="Plan">
+                      {PLANS.map((plan) => (
+                        <PlanOption key={plan.id} $active={planId === plan.id}>
+                          <strong>
+                            {plan.name} · ${plan.price}
+                          </strong>
+                          <small>
+                            {plan.id === 'unlimited'
+                              ? 'Unlimited tokens'
+                              : `${PLAN_EDIT_QUOTA[plan.id]} tokens / mo`}
+                          </small>
+                          <input
+                            type="radio"
+                            name="planId"
+                            checked={planId === plan.id}
+                            onChange={() => setPlanId(plan.id)}
+                          />
+                        </PlanOption>
+                      ))}
+                    </PlanGrid>
+                  </div>
+                )}
+
+                {!isLogin && <OrDivider>your details</OrDivider>}
+
+                {!isLogin && (
+                  <div className="field">
+                    <FieldLabel as="label" htmlFor="auth-name">
+                      Name
+                    </FieldLabel>
+                    <div className="ctrl">
+                      <Icon d={ICONS.user} />
+                      <Input id="auth-name" name="name" autoComplete="name" placeholder="Your name" required />
+                    </div>
+                  </div>
+                )}
+
+                <div className="field">
+                  <FieldLabel as="label" htmlFor="auth-email">
+                    Email
+                  </FieldLabel>
+                  <div className="ctrl">
+                    <Icon d={ICONS.mail} />
+                    <Input
+                      id="auth-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <LabelRow>
+                    <FieldLabel as="label" htmlFor="auth-password">
+                      Password
+                    </FieldLabel>
+                    {isLogin && (
+                      <Link to={ROUTES.forgotPassword} onClick={closeAuth}>
+                        Forgot password?
+                      </Link>
+                    )}
+                  </LabelRow>
+                  <div className="ctrl">
+                    <Icon d={ICONS.lock} />
+                    <Input
+                      id="auth-password"
+                      className="pw"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={isLogin ? 'current-password' : 'new-password'}
+                      placeholder="At least 6 characters"
+                      minLength={6}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="eye"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      <Icon d={showPassword ? ICONS.eyeOff : ICONS.eye} />
+                    </button>
+                  </div>
+                </div>
+
+                {!isLogin && password && (
+                  <div className={`str${strength < 2 ? ' lo' : ''}`} aria-live="polite">
+                    {[1, 2, 3, 4].map((k) => (
+                      <i key={k} className={k <= strength ? 'on' : undefined} />
+                    ))}
+                    <small>{strengthLabel}</small>
+                  </div>
+                )}
+
+                {error && (
+                  <p className="err" role="alert">
+                    <Icon d={ICONS.alert} size={16} />
+                    {error}
+                  </p>
+                )}
+
+                <Button type="submit" $block $size="lg" className="sbm" disabled={busy}>
+                  {busy ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'}
+                  {!busy && (
+                    <svg className="arr" width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={ICONS.arrow} />
                     </svg>
                   )}
-                </TogglePassword>
-              </PasswordWrap>
-            </Field>
-            <Submit type="submit" disabled={busy}>
-              {busy ? 'Please wait…' : isLogin ? 'Sign in' : 'Create account'}
-            </Submit>
-          </Form>
-        )}
-        <Footer>
-          {isLogin ? (
-            <>
-              <div>
-                New here?{' '}
-                {settings.allowSignups ? (
-                  <Switch type="button" onClick={() => switchMode('register')}>
-                    Create an account
-                  </Switch>
+                </Button>
+              </>
+            )}
+
+            <p className="switch">
+              {isLogin ? (
+                settings.allowSignups ? (
+                  <>
+                    New to {APP_NAME}?{' '}
+                    <button type="button" onClick={() => switchMode('register')}>
+                      Create an account
+                    </button>
+                  </>
                 ) : (
-                  <span>Signups are closed right now.</span>
-                )}
+                  'Signups are closed right now.'
+                )
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <button type="button" onClick={() => switchMode('login')}>
+                    Log in
+                  </button>
+                </>
+              )}
+            </p>
+
+            {!isLogin && (
+              <div className="perks">
+                {['No card needed yet', 'Change plans anytime', 'Cancel anytime'].map((p) => (
+                  <span key={p}>
+                    <Icon d={ICONS.check} size={14} />
+                    {p}
+                  </span>
+                ))}
               </div>
-              <Forgot to={ROUTES.forgotPassword} onClick={closeAuth}>
-                Forgot password?
-              </Forgot>
-            </>
-          ) : (
-            <>
-              Already have an account?{' '}
-              <Switch type="button" onClick={() => switchMode('login')}>
-                Sign in
-              </Switch>
-            </>
-          )}
-        </Footer>
-      </Dialog>
+            )}
+          </form>
+
+          <p className="foot">
+            &copy; {new Date().getFullYear()} {APP_NAME}
+          </p>
+        </AuthFormSide>
+
+        <AuthArtSide>
+          <div className="inner">
+            <span className="rec">
+              <i />
+              REC · 00:02:51
+            </span>
+            <h2>
+              Minutes of dead air, <span>gone</span> before you finish your tea.
+            </h2>
+            <div className="card" style={{ color: '#10202B' }}>
+              <DeadAirWave />
+            </div>
+            <div className="fan" aria-hidden>
+              {fanClips.map(([src, dur, a, b]) => (
+                <div className="th" key={src}>
+                  <img src={src} alt="" />
+                  <b>
+                    {a}
+                    <em>{b}</em>
+                  </b>
+                  <span>{dur}</span>
+                </div>
+              ))}
+            </div>
+            <p className="note">Example edits made from raw talking-head takes</p>
+          </div>
+        </AuthArtSide>
+      </AuthLayout>
     </Overlay>
   )
 }

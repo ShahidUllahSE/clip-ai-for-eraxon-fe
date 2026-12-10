@@ -1,113 +1,138 @@
 import styled, { css } from 'styled-components'
 
+/**
+ * Pill button from the Clip AI design.
+ *  - primary   teal fill with a soft glow (main actions)
+ *  - secondary white, outlined; turns teal on hover
+ *  - soft      teal tint (secondary actions inside cards)
+ *  - light     alias of soft (kept for existing call sites)
+ *  - ghost     text-only
+ *  - danger    coral tint for destructive actions
+ *  - dark      ink fill (for light surfaces that need contrast)
+ */
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'soft'
+  | 'light'
+  | 'ghost'
+  | 'danger'
+  | 'dark'
+
 export const Button = styled.button<{
-  $variant?: 'primary' | 'secondary' | 'ghost' | 'light' | 'danger'
-  $size?: 'sm' | 'md'
+  $variant?: ButtonVariant
+  $size?: 'sm' | 'md' | 'lg'
+  $block?: boolean
 }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: ${({ theme }) => theme.space.sm};
-  border-radius: ${({ theme }) => theme.radii.md};
+  gap: 8px;
+  width: ${({ $block }) => ($block ? '100%' : 'auto')};
   border: 1px solid transparent;
+  border-radius: ${({ theme }) => theme.radii.full};
   font-family: ${({ theme }) => theme.fonts.body};
   font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
+  text-decoration: none;
   transition:
-    background-color ${({ theme }) => theme.transitions.fast},
-    border-color ${({ theme }) => theme.transitions.fast},
-    color ${({ theme }) => theme.transitions.fast},
-    box-shadow ${({ theme }) => theme.transitions.fast},
-    transform ${({ theme }) => theme.transitions.fast};
-
-  &:hover {
-    transform: translateY(-1px);
-  }
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.2s,
+    transform 0.15s;
 
   ${({ $size = 'md' }) =>
-    $size === 'sm'
-      ? css`
-          padding: 0.4rem 0.85rem;
-          font-size: 0.8125rem;
-          border-radius: 0.6rem;
-          box-shadow: none;
+    ({
+      sm: css`
+        padding: 7px 14px;
+        font-size: 14px;
+      `,
+      md: css`
+        padding: 11px 20px;
+        font-size: 15px;
+      `,
+      lg: css`
+        padding: 15px 28px;
+        font-size: 17px;
+      `,
+    })[$size]}
 
-          &:hover {
-            transform: none;
-          }
-        `
-      : css`
-          padding: 0.65rem 1.2rem;
-          font-size: 0.875rem;
-        `}
-
-  ${({ theme, $variant = 'primary', $size = 'md' }) => {
+  ${({ theme, $variant = 'primary' }) => {
+    const c = theme.colors
     switch ($variant) {
       case 'secondary':
-        return `
-          background: ${theme.colors.surface};
-          color: ${theme.colors.ink};
-          border-color: ${theme.colors.border};
+        return css`
+          background: ${c.white};
+          color: ${c.ink};
+          border-color: ${c.border};
 
           &:hover {
-            border-color: ${theme.colors.primary};
-            color: ${theme.colors.primary};
+            border-color: ${c.primary};
+            color: ${c.primary};
           }
         `
+      case 'soft':
       case 'light':
-        return `
-          background: ${theme.colors.primarySoft};
-          color: ${theme.colors.primary};
-          border-color: transparent;
+        return css`
+          background: ${c.primarySoft};
+          color: ${c.primaryDeep};
 
           &:hover {
-            background: ${theme.colors.elevated};
-            color: ${theme.colors.primaryHover};
+            background: #cdebe9;
           }
         `
       case 'ghost':
-        return `
+        return css`
           background: transparent;
-          color: ${theme.colors.textMuted};
+          color: ${c.inkSoft};
 
           &:hover {
-            color: ${theme.colors.text};
+            color: ${c.primary};
           }
         `
       case 'danger':
-        return `
-          background: ${theme.colors.error};
-          color: ${theme.colors.white};
-          box-shadow: ${
-            $size === 'sm'
-              ? '0 4px 12px rgba(220, 38, 38, 0.18)'
-              : '0 8px 20px rgba(220, 38, 38, 0.22)'
-          };
+        return css`
+          background: ${c.accentSoft};
+          color: ${c.accentText};
 
           &:hover {
-            background: #b91c1c;
+            background: #ffd9c6;
           }
+        `
+      case 'dark':
+        return css`
+          background: ${c.ink};
+          color: ${c.white};
 
-          &:disabled {
-            opacity: 0.65;
-            transform: none;
-            cursor: wait;
+          &:hover {
+            background: #1c3442;
           }
         `
       default:
-        return `
-          background: ${theme.colors.primary};
-          color: ${theme.colors.white};
-          box-shadow: ${
-            $size === 'sm'
-              ? '0 4px 12px rgba(124, 58, 237, 0.22)'
-              : '0 8px 20px rgba(124, 58, 237, 0.28)'
-          };
+        return css`
+          background: ${theme.gradients.primary};
+          color: ${c.white};
+          box-shadow:
+            0 8px 20px -8px rgba(15, 139, 141, 0.6),
+            inset 0 1px 0 rgba(255, 255, 255, 0.24);
 
           &:hover {
-            background: ${theme.colors.primaryHover};
+            background: ${theme.gradients.primaryHover};
+            transform: translateY(-1px);
+            box-shadow:
+              0 12px 26px -8px rgba(15, 139, 141, 0.7),
+              inset 0 1px 0 rgba(255, 255, 255, 0.24);
           }
         `
     }
   }}
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
 `

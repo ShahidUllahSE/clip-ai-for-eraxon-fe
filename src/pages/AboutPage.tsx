@@ -46,10 +46,10 @@ const AUDIENCE = [
 ] as const
 
 const Page = styled.div`
-  padding: 5.75rem 0 ${({ theme }) => theme.space['4xl']};
+  padding: 3.5rem 0 ${({ theme }) => theme.space['4xl']};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.sm}) {
-    padding-top: 7rem;
+    padding-top: 4.5rem;
   }
   background:
     radial-gradient(
@@ -59,7 +59,7 @@ const Page = styled.div`
     ),
     radial-gradient(
       ellipse 50% 35% at 100% 20%,
-      rgba(124, 58, 237, 0.06) 0%,
+      rgba(15, 139, 141, 0.06) 0%,
       transparent 50%
     ),
     ${({ theme }) => theme.colors.background};
@@ -133,7 +133,7 @@ const HeroMedia = styled.div`
     inset: 0;
     background: linear-gradient(
       120deg,
-      rgba(30, 27, 75, 0.3) 0%,
+      rgba(16, 32, 43, 0.3) 0%,
       transparent 50%
     );
     pointer-events: none;

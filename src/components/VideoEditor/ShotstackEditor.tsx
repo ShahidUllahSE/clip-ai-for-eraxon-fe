@@ -41,7 +41,7 @@ const VideoStage = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #12101f;
+  background: #0c1a23;
   overflow: hidden;
 `
 
@@ -519,7 +519,7 @@ const SegmentBlock = styled.div<{ $left: number; $width: number; $active: boolea
   transform: translateY(-50%);
   border-radius: ${({ theme }) => theme.radii.sm};
   background: ${({ $active, theme }) =>
-    $active ? theme.colors.primary : 'rgba(124, 58, 237, 0.35)'};
+    $active ? theme.colors.primary : 'rgba(15, 139, 141, 0.35)'};
   opacity: ${({ $active }) => ($active ? 1 : 0.55)};
   transition: opacity 120ms ease;
 `
@@ -532,7 +532,7 @@ const Selection = styled.div<{ $left: number; $width: number }>`
   bottom: 0.65rem;
   border-radius: ${({ theme }) => theme.radii.sm};
   border: 2px solid ${({ theme }) => theme.colors.primary};
-  background: rgba(124, 58, 237, 0.06);
+  background: rgba(15, 139, 141, 0.06);
   pointer-events: none;
 `
 
@@ -546,7 +546,7 @@ const Handle = styled.button`
   border-radius: 3px;
   cursor: ew-resize;
   background: ${({ theme }) => theme.colors.primary};
-  box-shadow: 0 1px 4px rgba(30, 27, 75, 0.2);
+  box-shadow: 0 1px 4px rgba(16, 32, 43, 0.2);
   z-index: 5;
 `
 
@@ -654,12 +654,12 @@ type TransitionPreset = {
 }
 
 const EFFECT_PRESETS: EffectPreset[] = [
-  { id: 'cinematic', name: 'Cinematic', description: 'Deep contrast', accent: 'linear-gradient(135deg, #f59e0b, #7c3aed)', filter: 'contrast(1.25) saturate(1.4) brightness(0.95)' },
+  { id: 'cinematic', name: 'Cinematic', description: 'Deep contrast', accent: 'linear-gradient(135deg, #f5a524, #0f8b8d)', filter: 'contrast(1.25) saturate(1.4) brightness(0.95)' },
   { id: 'vintage', name: 'Vintage', description: 'Warm film', accent: 'linear-gradient(135deg, #fb923c, #facc15)', filter: 'sepia(0.45) contrast(1.2) saturate(1.1)' },
-  { id: 'neon', name: 'Neon', description: 'Electric glow', accent: 'linear-gradient(135deg, #22d3ee, #7c3aed, #ec4899)', filter: 'saturate(1.7) hue-rotate(28deg) brightness(1.08)' },
-  { id: 'dreamy', name: 'Dreamy', description: 'Soft focus', accent: 'linear-gradient(135deg, #d946ef, #c4b5fd)', filter: 'blur(0.2px) saturate(1.25) brightness(1.12)' },
-  { id: 'dramatic', name: 'Dramatic', description: 'High contrast', accent: 'linear-gradient(135deg, #1e1b4b, #7c3aed)', filter: 'contrast(1.5) brightness(0.82) saturate(1.7)' },
-  { id: 'cool', name: 'Cool', description: 'Blue tone', accent: 'linear-gradient(135deg, #0ea5e9, #7c3aed)', filter: 'contrast(1.1) hue-rotate(-24deg) saturate(1.2)' },
+  { id: 'neon', name: 'Neon', description: 'Electric glow', accent: 'linear-gradient(135deg, #5fd4cf, #0f8b8d, #ff9a62)', filter: 'saturate(1.7) hue-rotate(28deg) brightness(1.08)' },
+  { id: 'dreamy', name: 'Dreamy', description: 'Soft focus', accent: 'linear-gradient(135deg, #ff7a3d, #9fd6d4)', filter: 'blur(0.2px) saturate(1.25) brightness(1.12)' },
+  { id: 'dramatic', name: 'Dramatic', description: 'High contrast', accent: 'linear-gradient(135deg, #10202b, #0f8b8d)', filter: 'contrast(1.5) brightness(0.82) saturate(1.7)' },
+  { id: 'cool', name: 'Cool', description: 'Blue tone', accent: 'linear-gradient(135deg, #0ea5e9, #0f8b8d)', filter: 'contrast(1.1) hue-rotate(-24deg) saturate(1.2)' },
 ]
 
 const TRANSITION_PRESETS: TransitionPreset[] = [
@@ -763,7 +763,7 @@ const CAPTION_COLOR_OPTIONS: Array<{ id: CaptionColor; label: string; css: strin
   { id: 'white', label: 'White', css: '#ffffff' },
   { id: 'yellow', label: 'Yellow', css: '#facc15' },
   { id: 'black', label: 'Black', css: '#111827' },
-  { id: 'cyan', label: 'Cyan', css: '#22d3ee' },
+  { id: 'cyan', label: 'Cyan', css: '#5fd4cf' },
 ]
 
 const buildTimelineJson = (
