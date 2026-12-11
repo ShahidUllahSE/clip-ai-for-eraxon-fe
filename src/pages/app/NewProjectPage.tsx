@@ -1046,7 +1046,7 @@ export function NewProjectPage() {
     const queue = isCombine ? clips.slice(0, 1) : clips;
     if (user?.billingStatus !== "active") {
       setError(
-        "Confirm a plan on the subscription page first. No payment is required yet.",
+        "Choose a plan on the subscription page first.",
       );
       return;
     }
@@ -1953,8 +1953,7 @@ export function NewProjectPage() {
               {user?.billingStatus !== "active" && (
                 <HelpText style={{ fontSize: "0.75rem" }}>
                   Choose a plan to submit edits.{" "}
-                  <Link to={ROUTES.subscription}>Open subscription</Link> — no
-                  payment method needed.
+                  <Link to={ROUTES.subscription}>Open subscription</Link>.
                 </HelpText>
               )}
               {user?.billingStatus === "active" &&

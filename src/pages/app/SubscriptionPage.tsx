@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { Button } from '@/components/ui'
 import { billingApi } from '@/api/billingApi'
@@ -31,8 +31,8 @@ const FAQS = [
     a: 'Only after a render finishes successfully. Failed jobs never take a token, and you can retry them.',
   },
   {
-    q: 'Is payment live yet?',
-    a: 'Yes. Paid plans are billed monthly through Stripe, and your plan updates once payment is confirmed.',
+    q: 'How does billing work?',
+    a: 'Every plan is billed monthly through Stripe. Your plan turns on as soon as the payment is confirmed.',
   },
   {
     q: 'What happens if I cancel?',
@@ -473,8 +473,9 @@ function quotaLabel(planId: PlanId) {
 }
 
 export function SubscriptionPage() {
-  const { user, setPlan, cancelSubscription, refreshUser } = useAuth()
+  const { user, cancelSubscription, refreshUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -496,6 +497,13 @@ export function SubscriptionPage() {
     setPendingPlan(requested)
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams])
+
+  // Once the webhook activates the plan, send the new subscriber straight to the dashboard.
+  useEffect(() => {
+    if (searchParams.get('status') === 'success' && user?.billingStatus === 'active') {
+      navigate(ROUTES.dashboard, { replace: true })
+    }
+  }, [searchParams, user?.billingStatus, navigate])
 
   // Stripe returns the customer here. The webhook may land a few seconds later, so poll the user for a while.
   useEffect(() => {
@@ -527,25 +535,18 @@ export function SubscriptionPage() {
     setError('')
     setMsg('')
     try {
+      if (pendingPlan === 'unlimited') {
+        throw new Error('Unlimited is arranged by our team. Contact support to get it.')
+      }
       const next = planById(pendingPlan)
-      if (pendingPlan === 'standard' || pendingPlan === 'pro') {
-        const result = await billingApi.checkout(pendingPlan)
-        if ('url' in result) {
-          window.location.assign(result.url)
-          return
-        }
-        await refreshUser()
-        setMsg(
-          `Your plan is changing to ${next?.name ?? pendingPlan}. Tokens refresh once Stripe confirms the payment.`,
-        )
-        setPendingPlan(null)
+      const result = await billingApi.checkout(pendingPlan)
+      if ('url' in result) {
+        window.location.assign(result.url)
         return
       }
-      await setPlan(pendingPlan)
+      await refreshUser()
       setMsg(
-        canceled
-          ? `${next?.name ?? 'Plan'} is on. Renders are unlocked again in this workspace.`
-          : `You're on ${next?.name ?? 'the new plan'}. Tokens refreshed to ${quotaLabel(pendingPlan)}.`,
+        `Your plan is changing to ${next?.name ?? pendingPlan}. Tokens refresh once Stripe confirms the payment.`,
       )
       setPendingPlan(null)
     } catch (err) {
@@ -581,7 +582,7 @@ export function SubscriptionPage() {
           <Title>Choose the plan that matches your posting pace</Title>
           <Lead>
             One successful render uses one token. Failed jobs never count.
-            Switch plans anytime. Paid plans are billed monthly through Stripe.
+            Switch plans anytime. Every plan is billed monthly through Stripe.
           </Lead>
           <Sandbox>Secure monthly billing by Stripe</Sandbox>
         </div>
@@ -761,8 +762,8 @@ export function SubscriptionPage() {
             </DialogTitle>
             <DialogText>
               {canceled || needsPlan
-                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. ${pendingPlan === 'basic' ? 'No payment is taken.' : 'You will go to secure Stripe checkout.'}`
-                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)}. ${pendingPlan === 'basic' ? 'Nothing is charged now.' : 'Billing starts after Stripe checkout.'}`}
+                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. You will go to secure Stripe checkout.`
+                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)} once Stripe confirms the payment.`}
             </DialogText>
             <DialogActions>
               <Button

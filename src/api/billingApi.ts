@@ -1,11 +1,11 @@
 import { apiFetch } from './client'
 
-export type PaidPlanId = 'standard' | 'pro'
+export type PaidPlanId = 'basic' | 'standard' | 'pro'
 
 export type CheckoutResult = { url: string } | { changed: true }
 
 /**
- * Paid plans go through Stripe. A new subscriber gets a Checkout URL to visit;
+ * Every plan goes through Stripe. A new subscriber gets a Checkout URL to visit;
  * an existing subscriber's plan is changed in place (`changed`).
  */
 export const billingApi = {

@@ -87,7 +87,7 @@ export function FinalCta() {
         </Copy>
         <Actions>
           <LightButton type="button" onClick={() => openAuth('register')}>
-            Get started free
+            Get started
           </LightButton>
           <GhostButton as={Link} to={ROUTES.pricing} $variant="secondary">
             View pricing

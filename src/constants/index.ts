@@ -56,7 +56,7 @@ export const PLANS = [
   {
     id: 'basic',
     name: 'Basic',
-    price: 20,
+    price: 1,
     edits: '80 tokens per month',
     description: 'For creators posting a few times a week.',
     perks: [
@@ -83,7 +83,7 @@ export const PLANS = [
   {
     id: 'pro',
     name: 'Pro',
-    price: 49,
+    price: 60,
     edits: '400 tokens per month',
     description: 'High-volume short-form publishing.',
     perks: [
@@ -115,7 +115,7 @@ export const PRICING_FAQS = [
   },
   {
     q: 'Can I change plans later?',
-    a: 'Yes — upgrade, downgrade, or cancel anytime from the subscription page. Payment is not required yet; plan limits still apply.',
+    a: 'Yes — upgrade, downgrade, or cancel anytime from the subscription page. Every plan is billed monthly through Stripe.',
   },
   {
     q: 'What is fair use on Unlimited?',

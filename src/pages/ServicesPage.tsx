@@ -453,7 +453,7 @@ export function ServicesPage() {
           </CtaCopy>
           <CtaActions>
             <Button type="button" onClick={() => openAuth('register')}>
-              Get started free
+              Get started
             </Button>
             <Button as={Link} to={ROUTES.pricing} $variant="secondary">
               View pricing

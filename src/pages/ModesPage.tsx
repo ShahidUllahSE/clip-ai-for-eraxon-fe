@@ -481,7 +481,7 @@ export function ModesPage() {
           </CtaCopy>
           <CtaActions>
             <LightButton type="button" onClick={() => openAuth('register')}>
-              Get started free
+              Get started
             </LightButton>
             <GhostButton as={Link} to={ROUTES.features} $variant="secondary">
               All product features

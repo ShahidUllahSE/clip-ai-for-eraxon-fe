@@ -390,7 +390,7 @@ export function HowItWorksPage() {
           </CtaCopy>
           <CtaActions>
             <LightButton type="button" onClick={() => openAuth('register')}>
-              Get started free
+              Get started
             </LightButton>
             <GhostButton as={Link} to={ROUTES.features} $variant="secondary">
               Product features
