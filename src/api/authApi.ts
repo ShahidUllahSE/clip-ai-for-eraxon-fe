@@ -110,14 +110,6 @@ export const authApi = {
     return apiFetch('/auth/resend-verification', { method: 'POST' })
   },
 
-  async setPlan(planId: PlanId): Promise<User> {
-    const data = await apiFetch<UserResponse>('/auth/plan', {
-      method: 'POST',
-      body: JSON.stringify({ planId }),
-    })
-    return data.user
-  },
-
   async cancelSubscription(): Promise<User> {
     const data = await apiFetch<UserResponse>('/auth/cancel-subscription', {
       method: 'POST',

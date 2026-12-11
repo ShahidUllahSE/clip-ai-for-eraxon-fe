@@ -299,7 +299,7 @@ export function AuthModal() {
             ? 'Access your projects, remaining edits, and exports.'
             : signupsClosed
               ? 'New signups are temporarily closed.'
-              : 'Pick a plan, then confirm it — no card needed yet.'}
+              : 'Pick a plan, then pay securely with Stripe on the next screen.'}
         </Lead>
         {error && <ErrorMsg>{error}</ErrorMsg>}
         {signupsClosed ? (
