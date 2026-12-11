@@ -765,6 +765,7 @@ export function SubscriptionPage() {
                 ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. You will go to secure Stripe checkout.`
                 : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)} once Stripe confirms the payment.`}
             </DialogText>
+            {error && <Banner $tone="bad">{error}</Banner>}
             <DialogActions>
               <Button
                 type="button"
