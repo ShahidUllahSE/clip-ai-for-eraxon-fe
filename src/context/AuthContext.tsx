@@ -28,7 +28,6 @@ interface AuthContextValue {
     currentPassword: string,
     newPassword: string,
   ) => Promise<void>
-  setPlan: (planId: PlanId) => Promise<void>
   cancelSubscription: () => Promise<void>
 }
 
@@ -93,11 +92,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  const setPlan = useCallback(async (planId: PlanId) => {
-    const next = await authApi.setPlan(planId)
-    setUser(next)
-  }, [])
-
   const cancelSubscription = useCallback(async () => {
     const next = await authApi.cancelSubscription()
     setUser(next)
@@ -114,7 +108,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshUser,
       updateProfile,
       changePassword,
-      setPlan,
       cancelSubscription,
     }),
     [
@@ -126,7 +119,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshUser,
       updateProfile,
       changePassword,
-      setPlan,
       cancelSubscription,
     ],
   )

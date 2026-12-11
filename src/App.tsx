@@ -3,6 +3,7 @@ import { AdminProtectedRoute } from '@/components/layout/AdminProtectedRoute'
 import { AdminShell } from '@/components/layout/AdminShell'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AppShell } from '@/components/layout/AppShell'
+import { PlanGate } from '@/components/layout/PlanGate'
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
 import { AuthProvider } from '@/context/AuthContext'
 import { AuthModalProvider } from '@/features/auth'
@@ -62,13 +63,15 @@ function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="app" element={<AppShell />}>
-                <Route index element={<DashboardPage />} />
-                <Route path="projects/new" element={<NewProjectPage />} />
-                <Route path="projects/:id" element={<ProjectDetailPage />} />
-                <Route path="account" element={<AccountPage />} />
-                <Route path="subscription" element={<SubscriptionPage />} />
-                <Route path="support" element={<SupportPage />} />
-                <Route path="support/:id" element={<SupportPage />} />
+                <Route element={<PlanGate />}>
+                  <Route index element={<DashboardPage />} />
+                  <Route path="projects/new" element={<NewProjectPage />} />
+                  <Route path="projects/:id" element={<ProjectDetailPage />} />
+                  <Route path="account" element={<AccountPage />} />
+                  <Route path="subscription" element={<SubscriptionPage />} />
+                  <Route path="support" element={<SupportPage />} />
+                  <Route path="support/:id" element={<SupportPage />} />
+                </Route>
               </Route>
             </Route>
 

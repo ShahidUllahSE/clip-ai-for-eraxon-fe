@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import styled, { keyframes } from 'styled-components'
 import { Button } from '@/components/ui'
+import { billingApi } from '@/api/billingApi'
 import { useAuth } from '@/context/AuthContext'
 import { PLANS, ROUTES } from '@/constants'
 import { PLAN_EDIT_QUOTA, type PlanId } from '@/types/app'
@@ -30,8 +31,8 @@ const FAQS = [
     a: 'Only after a render finishes successfully. Failed jobs never take a token, and you can retry them.',
   },
   {
-    q: 'Is payment live yet?',
-    a: 'Not yet. This page is the real subscription flow — choose, confirm, and your workspace updates instantly. Checkout can drop into the confirm step later.',
+    q: 'How does billing work?',
+    a: 'Every plan is billed monthly through Stripe. Your plan turns on as soon as the payment is confirmed.',
   },
   {
     q: 'What happens if I cancel?',
@@ -472,8 +473,9 @@ function quotaLabel(planId: PlanId) {
 }
 
 export function SubscriptionPage() {
-  const { user, setPlan, cancelSubscription } = useAuth()
+  const { user, cancelSubscription, refreshUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -496,18 +498,55 @@ export function SubscriptionPage() {
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams])
 
+  // Once the webhook activates the plan, send the new subscriber straight to the dashboard.
+  useEffect(() => {
+    if (searchParams.get('status') === 'success' && user?.billingStatus === 'active') {
+      navigate(ROUTES.dashboard, { replace: true })
+    }
+  }, [searchParams, user?.billingStatus, navigate])
+
+  // Stripe returns the customer here. The webhook may land a few seconds later, so poll the user for a while.
+  useEffect(() => {
+    const status = searchParams.get('status')
+    if (status === 'cancelled') {
+      setMsg('Checkout was cancelled. No payment was taken.')
+      setSearchParams({}, { replace: true })
+      return
+    }
+    if (status !== 'success') return
+
+    setMsg('Payment received. Activating your plan…')
+    let tries = 0
+    const timer = window.setInterval(() => {
+      tries += 1
+      void refreshUser().catch(() => undefined)
+      if (tries >= 8) {
+        window.clearInterval(timer)
+        setMsg('Payment confirmed. If your plan has not updated yet, refresh this page in a minute.')
+        setSearchParams({}, { replace: true })
+      }
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [searchParams, setSearchParams, refreshUser])
+
   const confirmPlan = async () => {
     if (!pendingPlan) return
     setBusy(true)
     setError('')
     setMsg('')
     try {
+      if (pendingPlan === 'unlimited') {
+        throw new Error('Unlimited is arranged by our team. Contact support to get it.')
+      }
       const next = planById(pendingPlan)
-      await setPlan(pendingPlan)
+      const result = await billingApi.checkout(pendingPlan)
+      if ('url' in result) {
+        window.location.assign(result.url)
+        return
+      }
+      await refreshUser()
       setMsg(
-        canceled
-          ? `${next?.name ?? 'Plan'} is on. Renders are unlocked again in this workspace.`
-          : `You're on ${next?.name ?? 'the new plan'}. Tokens refreshed to ${quotaLabel(pendingPlan)}.`,
+        `Your plan is changing to ${next?.name ?? pendingPlan}. Tokens refresh once Stripe confirms the payment.`,
       )
       setPendingPlan(null)
     } catch (err) {
@@ -543,10 +582,9 @@ export function SubscriptionPage() {
           <Title>Choose the plan that matches your posting pace</Title>
           <Lead>
             One successful render uses one token. Failed jobs never count.
-            Switch plans anytime. Limits apply immediately. No payment method
-            is collected yet.
+            Switch plans anytime. Every plan is billed monthly through Stripe.
           </Lead>
-          <Sandbox>No payment required · plan limits apply in this workspace</Sandbox>
+          <Sandbox>Secure monthly billing by Stripe</Sandbox>
         </div>
         <HeroCard>
           <HeroLabel>
@@ -565,7 +603,7 @@ export function SubscriptionPage() {
             {canceled
               ? 'New renders are paused until you reactivate a plan.'
               : needsPlan
-                ? 'Confirm a plan below to unlock renders. No card needed.'
+                ? 'Pick a plan below to start rendering.'
               : currentId === 'unlimited'
                 ? 'Fair-use unlimited tokens · failed jobs never count'
                 : `${remaining} of ${quota} tokens this cycle · failed jobs never count`}
@@ -579,8 +617,7 @@ export function SubscriptionPage() {
       {needsPlan && !canceled && (
         <Warn>
           <WarnCopy>
-            <strong>Confirm a plan to start editing.</strong> Limits are applied
-            as soon as you confirm. No payment method is needed right now.
+            <strong>Confirm a plan to start editing.</strong> Limits are applied as soon as payment is confirmed.
           </WarnCopy>
         </Warn>
       )}
@@ -609,7 +646,7 @@ export function SubscriptionPage() {
           const active = user?.billingStatus === 'active' && user?.planId === plan.id
           const featured = 'featured' in plan && Boolean(plan.featured)
           const kindForCard = changeKind(currentId, plan.id)
-          const label = needsPlan
+          const label = plan.id === 'unlimited' ? 'Admin plan' : needsPlan
             ? `Activate ${plan.name}`
             : canceled
             ? `Reactivate ${plan.name}`
@@ -644,7 +681,7 @@ export function SubscriptionPage() {
               </Perks>
               <Button
                 type="button"
-                disabled={busy || active}
+                disabled={busy || active || plan.id === 'unlimited'}
                 $variant={active ? 'secondary' : 'primary'}
                 onClick={() => {
                   setError('')
@@ -671,8 +708,7 @@ export function SubscriptionPage() {
           <StepNo>Step 2</StepNo>
           <StepTitle>Confirm the change</StepTitle>
           <StepText>
-            You review tokens and the new tier before anything applies. Later,
-            this is where checkout will live.
+            You review tokens and the new tier before anything applies. Paid plans open secure Stripe checkout.
           </StepText>
         </Step>
         <Step>
@@ -726,9 +762,10 @@ export function SubscriptionPage() {
             </DialogTitle>
             <DialogText>
               {canceled || needsPlan
-                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. No payment is taken.`
-                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)}. Nothing is charged now.`}
+                ? `Rendering unlocks on ${pending.name} with ${quotaLabel(pendingPlan)}. You will go to secure Stripe checkout.`
+                : `Your workspace moves to ${pending.name} and tokens refresh to ${quotaLabel(pendingPlan)} once Stripe confirms the payment.`}
             </DialogText>
+            {error && <Banner $tone="bad">{error}</Banner>}
             <DialogActions>
               <Button
                 type="button"

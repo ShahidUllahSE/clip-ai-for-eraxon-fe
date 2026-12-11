@@ -404,7 +404,7 @@ export function PricingPage() {
               attempts. Start small and scale as your channel grows.
             </Lead>
             <HeroNote>
-              No payment method yet · Upgrade or cancel anytime · Plan token
+              Billed monthly via Stripe · Upgrade or cancel anytime · Plan token
               limits apply
             </HeroNote>
           </HeroCopy>
